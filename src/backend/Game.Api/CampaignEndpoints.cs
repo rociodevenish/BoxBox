@@ -1,5 +1,6 @@
 using Game.Application;
 using Game.Domain;
+using Microsoft.AspNetCore.SignalR;
 namespace Game.Api;
 
 public static class CampaignEndpoints
@@ -26,7 +27,7 @@ public static class CampaignEndpoints
         app.MapPost("/api/campaigns/{id}/absent/prepare",async(string id,CampaignAbsentInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.PrepareAbsent(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
         app.MapPost("/api/campaigns/{id}/next/prepare",async(string id,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.PrepareNext(id,await auth.Verify(LobbyEndpoints.Token(request))));
         app.MapPost("/api/campaigns/{id}/next/start",async(string id,CampaignStartInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.StartNext(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
-        app.MapPost("/api/campaigns/{id}/return",async(string id,CampaignReturnInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.Return(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
+        app.MapPost("/api/campaigns/{id}/return",async(string id,CampaignReturnInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns,IHubContext<RaceHub> hub,HouseholdSubscriptions subscriptions)=>{var joined=campaigns.Return(id,await auth.Verify(LobbyEndpoints.Token(request)),input);await subscriptions.CloseObsolete(hub.Groups,joined.Lobby);await LobbyEndpoints.Notify(hub,joined.Lobby,app.Logger);return joined;});
         app.MapPost("/api/campaigns",async(CreateCampaignInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.Create(await auth.Verify(LobbyEndpoints.Token(request)),input));
         app.MapGet("/api/campaigns/{id}",async(string id,string deviceId,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.Snapshot(id,await auth.Verify(LobbyEndpoints.Token(request)),deviceId));
         app.MapPost("/api/campaigns/{id}/commit-result",async(string id,string deviceId,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.CommitResult(id,await auth.Verify(LobbyEndpoints.Token(request)),deviceId));

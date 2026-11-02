@@ -1,7 +1,7 @@
 using Game.Application;
 using Microsoft.AspNetCore.SignalR;
 namespace Game.Api;
-public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,HouseholdSubscriptions subscriptions) : Hub
+public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,HouseholdSubscriptions subscriptions,LobbyPresence presence) : Hub
 {
     public async Task<QualifyingPublicSnapshot> SubscribeQualifying(string id)
     {
@@ -71,7 +71,12 @@ public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,Ho
     }
     public async Task UnsubscribeHouseholdPreparation(string id,string teamId,long revision)
     { subscriptions.Remove(Context.ConnectionId,id,teamId,revision); await Groups.RemoveFromGroupAsync(Context.ConnectionId,$"preparation-household:{id}:{teamId}:{revision}"); }
-    public override Task OnDisconnectedAsync(Exception? exception){subscriptions.RemoveConnection(Context.ConnectionId);return base.OnDisconnectedAsync(exception);}
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        subscriptions.RemoveConnection(Context.ConnectionId);
+        foreach(var snapshot in presence.Disconnect(Context.ConnectionId))await Clients.Group("lobby:"+snapshot.SessionId).SendAsync("lobbyPresence",snapshot);
+        await base.OnDisconnectedAsync(exception);
+    }
     public async Task<OpenTeamSnapshot> SubscribeOpenTeam(string id,string teamId)
     {
         try {var own=sessions.OpenTeam(id,teamId);await Groups.AddToGroupAsync(Context.ConnectionId,"open:"+id+":"+teamId+":"+own.AssignmentRevision);return sessions.OpenTeam(id,teamId);}
@@ -86,6 +91,9 @@ public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,Ho
             var identity=await auth.Verify(LobbyEndpoints.Token(request)??request.Query["access_token"].FirstOrDefault());
             var membership=sessions.LobbyMembership(id,identity,deviceId);
             await Groups.AddToGroupAsync(Context.ConnectionId,"lobby:"+id);
+            var lobby=sessions.LobbyPublic(id);
+            var snapshot=presence.Connect(Context.ConnectionId,id,lobby.Players.Single(player=>player.PlayerId==membership.PlayerId));
+            await Clients.Group("lobby:"+id).SendAsync("lobbyPresence",snapshot);
             return new(sessions.LobbyPublic(id),membership);
         } catch(SessionFault fault){throw new HubException(fault.Message);}
     }

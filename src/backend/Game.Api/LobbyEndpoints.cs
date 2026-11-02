@@ -5,6 +5,7 @@ public static class LobbyEndpoints
 {
  public static void MapLobbyEndpoints(this WebApplication app)
  {
+  app.MapGet("/api/lobbies/{id}/presence",(string id,SessionCoordinator sessions,LobbyPresence presence)=>{_=sessions.LobbyPublic(id);return presence.Snapshot(id);});
   app.MapPost("/api/lobbies/{id}/continue",async(string id,DueTransitionInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>await sessions.ContinueHousehold(id,await auth.Verify(Token(request)),input));
   app.MapPost("/api/lobbies/{id}/advance-due",async(string id,DueTransitionInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>await sessions.AdvanceHouseholdDue(id,await auth.Verify(Token(request)),input));
   app.MapGet("/api/lobbies/{id}/controller-devices",async(string id,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>sessions.ControllerDevices(id,await auth.Verify(Token(request))));
@@ -29,16 +30,19 @@ public static class LobbyEndpoints
   app.MapPost("/api/lobbies/{id}/claims",async(string id,ClaimTeamInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>{
    var state=sessions.ClaimTeam(id,await auth.Verify(Token(request)),input);await Notify(hub,state,app.Logger);return state;
   });
+  app.MapPost("/api/lobbies/{id}/claims/release",async(string id,ReleaseClaimInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub,HouseholdSubscriptions subscriptions)=>{
+   var state=sessions.ReleaseGuestClaim(id,await auth.Verify(Token(request)),input);await subscriptions.CloseObsolete(hub.Groups,state);await Notify(hub,state,app.Logger);return state;
+  });
   app.MapPost("/api/lobbies/{id}/participants",async(string id,SharedParticipantInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>{
    var state=sessions.AddParticipant(id,await auth.Verify(Token(request)),input);await Notify(hub,state,app.Logger);return state;
   });
-  app.MapPost("/api/lobbies/{id}/assignments",async(string id,AssignTeamInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>{
-   var state=sessions.AssignTeam(id,await auth.Verify(Token(request)),input);await Notify(hub,state,app.Logger);return state;
+  app.MapPost("/api/lobbies/{id}/assignments",async(string id,AssignTeamInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub,HouseholdSubscriptions subscriptions)=>{
+   var state=sessions.AssignTeam(id,await auth.Verify(Token(request)),input);await subscriptions.CloseObsolete(hub.Groups,state);await Notify(hub,state,app.Logger);return state;
   });
   app.MapPost("/api/lobbies/{id}/start",async(string id,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>{
    var state=sessions.StartLobby(id,await auth.Verify(Token(request)));await Notify(hub,state,app.Logger);return state;
   });
  }
  internal static string? Token(HttpRequest request)=>request.Headers.Authorization.FirstOrDefault() is {} value&&value.StartsWith("Bearer ",StringComparison.Ordinal)?value[7..]:null;
- private static async Task Notify(IHubContext<RaceHub> hub,LobbySnapshot snapshot,ILogger logger){try{await hub.Clients.Group("lobby:"+snapshot.SessionId).SendAsync("lobbySnapshot",snapshot);await hub.Clients.Group("public:"+snapshot.SessionId).SendAsync("lobbyRevision",snapshot.Revision);}catch(Exception error){logger.LogWarning(error,"Lobby notification failed; recover current state by snapshot.");}}
+ internal static async Task Notify(IHubContext<RaceHub> hub,LobbySnapshot snapshot,ILogger logger){try{await hub.Clients.Group("lobby:"+snapshot.SessionId).SendAsync("lobbySnapshot",snapshot);await hub.Clients.Group("public:"+snapshot.SessionId).SendAsync("lobbyRevision",snapshot.Revision);}catch(Exception error){logger.LogWarning(error,"Lobby notification failed; recover current state by snapshot.");}}
 }

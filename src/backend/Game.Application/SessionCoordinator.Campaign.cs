@@ -75,6 +75,7 @@ public sealed partial class SessionCoordinator
             lobby.CampaignPresets=frozen;lobby.CampaignConditions=conditions;lobby.ModuleState["campaign-standby-v1"]=previousId;
             if(developmentPending)lobby.ModuleState["campaign-development-pending-v1"]="pending";
             lobby.Players.AddRange(previous.Players);lobby.Devices.AddRange(previous.Devices);
+            foreach(var pair in previous.ModuleState.Where(pair=>pair.Key.StartsWith(ReleasedClaimPrefix,StringComparison.Ordinal)))lobby.ModuleState[pair.Key]=pair.Value;
             foreach(var pair in previous.Assignments)lobby.Assignments.Add(pair.Key,pair.Value);
             foreach(var player in previous.Players)if(previous.ModuleState.TryGetValue(AssistancePrefix+player.Id,out var settings))lobby.ModuleState[AssistancePrefix+player.Id]=settings;
             // Weekend preparation is a new boundary: complete any authenticated device return,
@@ -117,12 +118,13 @@ public sealed partial class SessionCoordinator
             // return must also consider binding, including a device already known to this lobby.
             var owned=lobby.Assignments.Where(p=>p.Value.PlayerId==player.Id&&
                 !(p.Value.Approved&&(p.Value.DeviceId==device.Id||(p.Value.AdditionalDevices?.Contains(device.Id)??false)))).ToArray();
-            var changed=false;
+            var changed=player.Guest!=identity.Guest;
+            if(changed){lobby.Players[lobby.Players.IndexOf(player)]=player with{Guest=identity.Guest};lobby.Revision++;}
             if(lobby.Lifecycle is "lobby" or "preparing")
             {
                 foreach(var pair in owned)
                 {
-                    lobby.Assignments[pair.Key]=pair.Value with{DeviceId=device.Id,AdditionalDevices=[],Approved=true,Revision=++lobby.Revision};
+                    lobby.Assignments[pair.Key]=pair.Value with{DeviceId=device.Id,AdditionalDevices=[],Revision=++lobby.Revision};
                     changed=true;
                 }
             }

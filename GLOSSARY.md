@@ -51,8 +51,17 @@ The supported performance inputs resulting from a car, driver and selected weeke
 A season of ordered Grand Prix weekends with continuing team ownership, driver identities and championship results.
 
 **Lobby**:
-The gathering place for an event's players to join, claim teams and confirm assignments before play begins.
+The gathering place showing currently connected campaign players and invitations to join.
 _Avoid_: Household as a separate thing a player must create.
+
+**Lobby Presence**:
+A player's current connection to the campaign. Presence ends on disconnect without ending constructor ownership or a guest claim.
+
+**Constructor Claim**:
+A player's exclusive selection of a constructor in a campaign. Account-owned selections persist across events; a guest must explicitly relinquish an active claim before another player can take it.
+
+**Last Used By**:
+The historical guest name shown on an available constructor after relinquishment. It conveys no current ownership or control permission.
 
 **Campaign Calendar**:
 The fixed ordered set of circuit events chosen for a campaign.

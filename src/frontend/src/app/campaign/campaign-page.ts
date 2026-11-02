@@ -4,6 +4,8 @@ import portraits from '../../../public/portraits/manifest.json';
 import {Component,signal} from '@angular/core';
 import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
+import {HubConnection,HubConnectionBuilder} from '@microsoft/signalr';
+import type {ConstructorClaim,ConstructorLobby} from '../shared/constructor-claim';
 interface Event {image?:CardImage;eventId:string;order:number;trackId:string;trackName:string;trackSlug:string;eventName?:string;weekendStart?:string;weekendEnd?:string;summary?:string}
 interface CreditEntry {commandId:string;credits:number;reason:string;personId:string|null;version:string|null;eventId:string|null}
 interface EconomyTeam {personnelNames:Record<string,string>;teamId:string;balance:number;configuration:{version:string;creditsPerEvent:number};ledger:CreditEntry[]}
@@ -21,9 +23,26 @@ interface Campaign {campaignName?:string;development?:{opportunityId:string;revi
 interface ConstructionOption {id:string;name:string;cost:number;summary:string;modifiers:Record<string,number>}
 interface ConstructionRecommendation {version:string;optionIds:string[];cost:number;remainingCredits:number;explanation:string;affordableAlternatives:number}
 interface ConstructionTeam {recommendation?:ConstructionRecommendation|null;confirmed:{id:string;cost:number;finalRevision:number;commandId:string}|null;teamId:string;catalogue:{version:string;sourceVersion:string;mappingVersion:string;categories:{id:string;label:string;options:ConstructionOption[]}[]};draft:{revision:number;optionIds:string[]};preview:{cost:number;balance:number;remainingCredits:number;affordable:boolean;ratings:Record<string,number>;groups:Record<string,number>;driverFits:{driverId:string;name:string;compatibility:number;description:string}[];tracks:{trackId:string;name:string;strengths:string[];compromises:string[];demandSummary:string}[];explanation:string}}
-interface Joined {campaign:Campaign;weekend:{lobby:{sessionId:string};membership:{deviceId:string}}}
+interface Joined {campaign:Campaign;weekend:{lobby:ConstructorLobby;membership:{deviceId:string;playerId:string;isHost:boolean}}}
 @Component({selector:'app-campaign-page',imports:[ContentCard],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
 export class CampaignPage {
+ readonly constructorClaims=signal<ConstructorClaim[]>([]);readonly ownPlayer=signal('');readonly isHost=signal(false);readonly lobbyLifecycle=signal('lobby');readonly lobbyConnection=signal('Connecting');
+ private lobbyHub?:HubConnection;private lobbyHubId='';private lobbyRevision=-1;private destroyed=false;
+ myConstructor(){return this.constructorClaims().find(team=>team.playerId===this.ownPlayer());}
+ canClaimConstructor(team:ConstructorClaim){return !this.busy()&&this.lobbyConnection()==='Connected'&&this.lobbyLifecycle()==='lobby'&&!team.playerId&&!this.myConstructor();}
+ async relinquishConstructor(team:ConstructorClaim){await this.run(async()=>{this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+this.campaign()!.weekendId+'/claims/release',{teamId:team.teamId,deviceId:this.device,assignmentRevision:team.assignmentRevision}));await this.loadControllers();});}
+ async approveConstructor(team:ConstructorClaim){await this.run(async()=>{this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+this.campaign()!.weekendId+'/assignments',{teamId:team.teamId,playerId:team.playerId,deviceId:null,control:team.control}));await this.loadControllers();});}
+ private applyConstructorLobby(lobby:ConstructorLobby){if(lobby.sessionId!==this.campaign()?.weekendId||lobby.revision<this.lobbyRevision)return;this.lobbyRevision=lobby.revision;this.constructorClaims.set(lobby.teams);this.lobbyLifecycle.set(lobby.lifecycle);}
+ private async connectCampaignLobby(){
+  const id=this.campaign()!.weekendId;if(this.destroyed||this.lobbyHubId===id)return;await this.lobbyHub?.stop();this.lobbyHubId=id;this.lobbyRevision=-1;
+  const hub=new HubConnectionBuilder().withUrl(apiUrl('/hubs/race'),{accessTokenFactory:()=>this.user()!.getIdToken()}).withAutomaticReconnect().build();this.lobbyHub=hub;
+  hub.on('lobbySnapshot',(lobby:ConstructorLobby)=>{this.applyConstructorLobby(lobby);void this.reloadOwnedTeams().catch(()=>this.lobbyConnection.set('Unavailable'));});
+  const rejoin=async()=>{this.lobbyRevision=-1;const joined=await hub.invoke<Joined['weekend']>('SubscribeLobby',id,this.device);this.ownPlayer.set(joined.membership.playerId);this.isHost.set(joined.membership.isHost);this.applyConstructorLobby(joined.lobby);await this.reloadOwnedTeams();this.lobbyConnection.set('Connected');};
+  hub.onreconnecting(()=>this.lobbyConnection.set('Reconnecting'));hub.onreconnected(()=>{void rejoin().catch(()=>this.lobbyConnection.set('Unavailable'));});hub.onclose(()=>{this.lobbyHubId='';this.lobbyConnection.set('Disconnected');});
+  try{await hub.start();await rejoin();}catch{this.lobbyHubId='';this.lobbyConnection.set('Unavailable');}
+ }
+ private async reloadOwnedTeams(){const season=this.campaign();if(!season||this.destroyed)return;const teams=await this.request<{teamId:string}[]>('/api/lobbies/'+season.weekendId+'/controllers?deviceId='+encodeURIComponent(this.device));if(this.campaign()?.weekendId===season.weekendId){const ids=teams.map(team=>team.teamId);if(this.controlledTeams().some(id=>!ids.includes(id))){this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();}this.controlledTeams.set(ids);}}
+ ngOnDestroy(){this.destroyed=true;void this.lobbyHub?.stop();}
  readonly creating=location.pathname==='/campaigns/new';
  readonly draftMode=signal('Competitive');readonly draftPersonnel=signal('preset');readonly draftContent=signal('');
  readonly customCampaignName=signal<string|null>(null);
@@ -108,8 +127,8 @@ export class CampaignPage {
   localStorage.setItem('campaign-weekend:'+joined.campaign.campaignId,joined.weekend.lobby.sessionId);localStorage.removeItem('campaign-create-command');
   history.replaceState(null,'','/campaigns/'+joined.campaign.campaignId);this.campaign.set(joined.campaign);await this.loadControllers();
  });}
- async claim(teamId:string){await this.run(async()=>{await this.request('/api/lobbies/'+this.campaign()!.weekendId+'/claims',{teamId,deviceId:this.device});await this.loadControllers();});}
- private async loadControllers(){const season=this.campaign();if(!season)return;const teams=await this.request<{teamId:string}[]>('/api/lobbies/'+season.weekendId+'/controllers?deviceId='+encodeURIComponent(this.device));this.controlledTeams.set(teams.map(t=>t.teamId));}
+ async claim(teamId:string){await this.run(async()=>{this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+this.campaign()!.weekendId+'/claims',{teamId,deviceId:this.device}));await this.loadControllers();});}
+ private async loadControllers(){const season=this.campaign();if(!season)return;this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+season.weekendId));await this.reloadOwnedTeams();await this.connectCampaignLobby();}
  async openPersonnel(teamId:string){this.closeDevelopment();const generation=++this.personnelGeneration;this.personnel.set(null);await this.run(async()=>{const own=await this.request<AcquisitionTeam>('/api/campaigns/'+this.campaign()!.campaignId+'/acquisition/teams/'+teamId+'?deviceId='+encodeURIComponent(this.device));if(generation===this.personnelGeneration)this.personnel.set(own);});}
  closePersonnel(){this.personnelGeneration++;this.personnel.set(null);}
  carAttributes(car:Record<string,number>){return Object.entries(car);}

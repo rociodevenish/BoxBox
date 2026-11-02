@@ -10,6 +10,7 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.W
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<FirebaseIdentity>();
 builder.Services.AddSingleton<HouseholdSubscriptions>();
+builder.Services.AddSingleton<LobbyPresence>();
 builder.Services.AddSingleton<ISessionNotifications, SessionNotifications>();
 if(builder.Configuration["Weather:Policy"] is {Length:>0} weatherPolicy)
 {
@@ -30,7 +31,9 @@ if(builder.Configuration["Disruptions:Policy"] is {Length:>0} disruptionPolicy)
 }
 builder.Services.AddSingleton<ISessionStore>(_ => builder.Configuration["Persistence:ProjectId"] is { Length: > 0 } project
     ? PreparedStore(project)
-    : new VolatileSessionStore());
+    : builder.Environment.IsDevelopment()&&builder.Configuration["Persistence:Mode"]!="memory"
+        ? new FileSessionStore(builder.Configuration["Persistence:LocalPath"]??Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath,"../../../.tools/local-state")))
+        : new VolatileSessionStore());
 FirestoreSessionStore PreparedStore(string project)
 {
     var store=new FirestoreSessionStore(project,builder.Configuration["Persistence:EmulatorHost"]??Environment.GetEnvironmentVariable("FIRESTORE_EMULATOR_HOST"));

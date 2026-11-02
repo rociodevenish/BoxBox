@@ -9,6 +9,14 @@ using Xunit;
 namespace Game.Api.Tests;
 public sealed class CampaignDiscoveryTests
 {
+ private static System.Text.Json.Nodes.JsonNode RecoveryJson(string payload)
+ {
+  var json=System.Text.Json.Nodes.JsonNode.Parse(payload)!;
+  if(json["storageFormat"] is null)return json;
+  using var input=new MemoryStream(Convert.FromBase64String(json["data"]!.GetValue<string>()));
+  using var decoder=new System.IO.Compression.BrotliStream(input,System.IO.Compression.CompressionMode.Decompress);
+  return System.Text.Json.Nodes.JsonNode.Parse(decoder)!;
+ }
  [Fact]
  public void Membership_index_reads_plain_and_compressed_session_recovery()
  {
@@ -38,7 +46,7 @@ public sealed class CampaignDiscoveryTests
   (await member.PostAsJsonAsync("/api/lobbies/join",new{code=campaign.Weekend.Lobby.JoinCode,name="Sam"})).EnsureSuccessStatusCode();
   var joined=Assert.Single((await member.GetFromJsonAsync<JsonElement[]>("/api/campaigns"))!);Assert.Equal("member",joined.GetProperty("role").GetString());
   (await member.PostAsJsonAsync($"/api/campaigns/{campaign.Campaign.CampaignId}/return",new{})).EnsureSuccessStatusCode();
-  var authoritative=store.Read(campaign.Campaign.WeekendId)!;var corrected=System.Text.Json.Nodes.JsonNode.Parse(authoritative.Payload)!;var players=corrected["lobby"]!["players"]!.AsArray();players.Remove(players.Single(player=>player!["name"]!.GetValue<string>()=="Sam"));store.Write(campaign.Campaign.WeekendId,authoritative.Version,corrected.ToJsonString(),campaign.Weekend.Lobby.JoinCode);
+  var authoritative=store.Read(campaign.Campaign.WeekendId)!;var corrected=RecoveryJson(authoritative.Payload);var players=corrected["lobby"]!["players"]!.AsArray();players.Remove(players.Single(player=>player!["name"]!.GetValue<string>()=="Sam"));store.Write(campaign.Campaign.WeekendId,authoritative.Version,corrected.ToJsonString(),campaign.Weekend.Lobby.JoinCode);
   Assert.Empty((await member.GetFromJsonAsync<JsonElement[]>("/api/campaigns"))!);Assert.Single((await host.GetFromJsonAsync<JsonElement[]>("/api/campaigns"))!);Assert.Equal(HttpStatusCode.Forbidden,(await member.PostAsJsonAsync($"/api/campaigns/{campaign.Campaign.CampaignId}/return",new{})).StatusCode);
  }
  [Fact]
@@ -93,7 +101,7 @@ public sealed class CampaignDiscoveryTests
   var recovered=await host.PostAsJsonAsync($"/api/campaigns/{id}/return",new{});recovered.EnsureSuccessStatusCode();var member=(await recovered.Content.ReadFromJsonAsync<JoinedLobby>())!;
   var results=(await host.GetFromJsonAsync<CampaignSnapshot>($"/api/campaigns/{id}?deviceId={member.Membership.DeviceId}"))!;Assert.Equal(2,results.Results!.Count);
   using var participant=restarted.CreateClient();participant.DefaultRequestHeaders.Authorization=new("Bearer",participantToken);Assert.Single((await participant.GetFromJsonAsync<JsonElement[]>("/api/campaigns"))!);
-  var current=recordIds[2];var authoritative=durable.Read(current)!;var edited=System.Text.Json.Nodes.JsonNode.Parse(authoritative.Payload)!;var players=edited["lobby"]!["players"]!.AsArray();players.Remove(players.Single(player=>player!["name"]!.GetValue<string>()=="Sam"));
+  var current=recordIds[2];var authoritative=durable.Read(current)!;var edited=RecoveryJson(authoritative.Payload);var players=edited["lobby"]!["players"]!.AsArray();players.Remove(players.Single(player=>player!["name"]!.GetValue<string>()=="Sam"));
   durable.Write(current,authoritative.Version,edited.ToJsonString(),edited["lobby"]!["code"]!.GetValue<string>());
   Assert.Empty((await participant.GetFromJsonAsync<JsonElement[]>("/api/campaigns"))!);Assert.Equal(HttpStatusCode.Forbidden,(await participant.PostAsJsonAsync($"/api/campaigns/{id}/return",new{})).StatusCode);
   // A stale/corrupt lookup candidate must never substitute for authoritative lobby membership.

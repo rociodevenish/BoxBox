@@ -20,6 +20,8 @@ npm start
 
 Wait for `All emulators ready`. The demo project is `demo-f1game`; Auth uses 127.0.0.1:19099, hub 19400 and logging 19450. The UI is disabled. This setup needs no Firebase cloud login or Java.
 
+For continued local playtesting, preserve emulator accounts too: run the Firebase CLI with `--import <local-auth-directory> --export-on-exit <local-auth-directory>` and stop it gracefully. Recreating an account with the same email after discarding emulator state creates a different identity and does not restore ownership of an old campaign.
+
 In another terminal at repository root:
 
 ```powershell
@@ -28,6 +30,10 @@ $env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:19099'
 $env:Firebase__ProjectId = 'demo-f1game'
 dotnet run --project src/backend/Game.Api --urls http://127.0.0.1:4510
 ```
+
+Development now saves campaigns, memberships and constructor claims on disk under the repository's ignored `.tools/local-state` directory. `Persistence__LocalPath` selects another local directory. `Persistence__Mode=memory` explicitly opts into disposable state for tests. Configured Firestore persistence still takes precedence, and production continues to require Firestore. Do not delete or replace the local save directory when restarting the API. Progress already held only in an older running memory-only instance is not automatically migrated by this change; preserve that instance until its data has been recovered or deliberately abandoned.
+
+Campaign lobbies show live connected players and invitations. Constructor selection belongs on the campaign screen; account-owned constructors remain reserved offline. Guest claims also remain protected through a disconnect until the claimant explicitly relinquishes them while assignments are open. A released guest-used constructor shows “Last used by” without retaining control authority. Host assignment and race controls remain available through the campaign's Player and team settings link. Starting preparation closes claim/relinquishment operations under the existing lifecycle rules.
 
 In a third terminal:
 
