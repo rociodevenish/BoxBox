@@ -7,11 +7,11 @@ test('campaign names follow settings until edited and are shown after creation a
  await page.getByRole('button',{name:'Create account',exact:true}).click();
  const name=page.getByLabel('Campaign name',{exact:true});
  await expect(name).toHaveValue('Competitive · Monza & Monaco · Preset rosters');
- await page.getByLabel('Privacy',{exact:true}).selectOption('Family');
- await page.getByLabel('Content pack',{exact:true}).selectOption('release-2026-cards-v1');
+ await page.getByRole('combobox',{name:'Privacy',exact:true}).selectOption('Family');
+ await page.getByRole('combobox',{name:'Content pack',exact:true}).selectOption('release-2026-cards-v1');
  await expect(name).toHaveValue('Family · 2026 Championship · Preset rosters');
  await name.fill('Friday night racing');
- await page.getByLabel('Content pack',{exact:true}).selectOption('');
+ await page.getByRole('combobox',{name:'Content pack',exact:true}).selectOption('');
  await expect(name).toHaveValue('Friday night racing');
  await name.fill(' ');await expect(page.getByRole('button',{name:'Create campaign',exact:true})).toBeDisabled();
  await name.fill('Friday night racing');
