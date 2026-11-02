@@ -43,19 +43,21 @@ export class SharedLobby {
  readonly path=location.pathname;readonly joinMode=this.path.includes('/join');readonly id=this.path.startsWith('/shared/lobby/')?this.path.split('/').at(-1):undefined;
  readonly lobby=signal<Lobby|null>(null);readonly membership=signal<Membership|null>(null);readonly user=signal<User|null>(null);readonly ready=signal(false);readonly busy=signal(false);readonly error=signal('');readonly qr=signal('');readonly connection=signal('Connecting');
  readonly code=new URL(location.href).searchParams.get('code')??'';readonly accountName=signal(localStorage.getItem('household-player-name')??'');
+ readonly loginUrl='/login?returnTo=%2Fshared%2Fnew';
  private auth?:Auth;private hub?:HubConnection;
  constructor(){void this.run(async()=>{
   const config=await this.request<{projectId:string;apiKey:string;emulatorUrl:string|null}>('/api/auth/config',undefined,false);
   const {initializeApp}=await import('firebase/app');const sdk=await import('firebase/auth');this.auth=sdk.getAuth(initializeApp({projectId:config.projectId,apiKey:config.apiKey}));
   if(config.emulatorUrl)sdk.connectAuthEmulator(this.auth,config.emulatorUrl,{disableWarnings:true});
-  await new Promise<void>(resolve=>{const unsubscribe=sdk.onAuthStateChanged(this.auth!,user=>{this.user.set(user);unsubscribe();resolve();});});this.ready.set(true);
+  await new Promise<void>(resolve=>{const unsubscribe=sdk.onAuthStateChanged(this.auth!,user=>{this.user.set(user);unsubscribe();resolve();});});
+  if(!this.joinMode&&!this.id&&(!this.user()||this.user()?.isAnonymous)){location.replace(this.loginUrl);return;}
+  this.ready.set(true);
   if(this.id&&this.user()){const device=localStorage.getItem(this.deviceKey(this.id));if(device)await this.accept(await this.request<Joined>('/api/lobbies/'+this.id+'/membership?deviceId='+encodeURIComponent(device)));else this.error.set('Join this lobby on this device before claiming a team.');}
  });}
  ngOnDestroy(){void this.hub?.stop();}
  private deviceKey(id:string){return 'household-device:'+this.user()?.uid+':'+id;}
  private async request<T>(url:string,input?:unknown,authenticated=true):Promise<T>{const response=await fetch(apiUrl(url),{method:input===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(authenticated?{'Authorization':'Bearer '+await this.user()?.getIdToken()}: {})},body:input===undefined?undefined:JSON.stringify(input)});const result=await response.json();if(!response.ok)throw new LobbyFailure(response.status,result.message??'Request unavailable. Try again.');return result;}
  private async run(action:()=>Promise<void>){if(this.busy())return;this.busy.set(true);this.error.set('');try{await action();}catch(error){this.error.set(error instanceof Error?error.message:'Unable to complete this action.');}finally{this.busy.set(false);}}
- async account(name:string,email:string,password:string,create:boolean){await this.run(async()=>{const sdk=await import('firebase/auth');const credential=await(create?sdk.createUserWithEmailAndPassword(this.auth!,email,password):sdk.signInWithEmailAndPassword(this.auth!,email,password));this.user.set(credential.user);this.accountName.set(name);localStorage.setItem('household-player-name',name);});}
  async signOut(){await this.run(async()=>{const sdk=await import('firebase/auth');await sdk.signOut(this.auth!);this.user.set(null);});}
  async create(name:string,preset:string,laps:string,seed:string,mode:string,decisionSeconds:string,handoffSeconds:string){await this.run(async()=>{await this.accept(await this.request<Joined>('/api/lobbies',{name,preset,laps:Number(laps),seed:Number(seed),mode,decisionSeconds:Number(decisionSeconds),handoffSeconds:Number(handoffSeconds)}));});}
  async join(name:string,code:string){await this.run(async()=>{if(!this.user()){const sdk=await import('firebase/auth');const credential=await sdk.signInAnonymously(this.auth!);this.user.set(credential.user);}this.accountName.set(name);localStorage.setItem('household-player-name',name);await this.accept(await this.request<Joined>('/api/lobbies/join',{name,code}));});}

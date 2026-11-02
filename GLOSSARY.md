@@ -50,6 +50,10 @@ The supported performance inputs resulting from a car, driver and selected weeke
 **Campaign**:
 A season of ordered Grand Prix weekends with continuing team ownership, driver identities and championship results.
 
+**Lobby**:
+The gathering place for an event's players to join, claim teams and confirm assignments before play begins.
+_Avoid_: Household as a separate thing a player must create.
+
 **Campaign Calendar**:
 The fixed ordered set of circuit events chosen for a campaign.
 

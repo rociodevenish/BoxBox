@@ -1,0 +1,19 @@
+<main>
+ <div class="app-back-nav"><a class="app-back-link" href="/" aria-label="Back to home"><span aria-hidden="true">← </span>Back to home</a></div>
+ <header><p class="eyebrow">Box Box</p><h1>Sign in</h1><p>Access your campaigns or host a new one.</p></header>
+ @if(error()){<p role="alert">{{error()}}</p>@if(!ready()){<button (click)="load()">Retry connection</button>}}
+ @if(!ready()&&!error()){<p role="status">Connecting to your account…</p>}
+ @if(user()&&!user()?.isAnonymous){
+  <section><p>You’re already signed in.</p><a class="action" href="/">Go to my campaigns</a><button [disabled]="busy()" (click)="signOut()">Sign out</button></section>
+ }@else{
+  <form (submit)="$event.preventDefault();account(name.value,email.value,password.value,false)">
+   <label>Email<input #email type="email" autocomplete="username" required /></label>
+   <label>Password<input #password type="password" autocomplete="current-password" minlength="6" required /></label>
+   <button class="primary" [disabled]="!ready()||busy()">{{busy()?'Please wait…':'Sign in'}}</button>
+   <div class="registration"><h2>New to Box Box?</h2><p>Create an account with the email and password above.</p>
+    <label>Your name<input #name [value]="savedName" maxlength="40" autocomplete="nickname" /></label>
+    <button type="button" [disabled]="!ready()||busy()" (click)="email.reportValidity()&&password.reportValidity()&&account(name.value,email.value,password.value,true)">Create account</button>
+   </div>
+  </form>
+ }
+</main>

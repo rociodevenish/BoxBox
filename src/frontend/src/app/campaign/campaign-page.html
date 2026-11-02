@@ -1,10 +1,11 @@
 <main>
- <header><p class="eyebrow">Household championship</p><h1>Campaign</h1><a href="/shared/create">Account and household</a></header>
+ <a class="back-link" href="/">← My campaigns</a>
+ <header [class.create-header]="creating&&!campaign()">@if(!creating||campaign()){<p class="eyebrow">Championship</p>}<h1>{{creating&&!campaign()?'Create a campaign':'Campaign'}}</h1></header>
  @if(error()){<p role="alert">{{error()}}</p>}
- @if(ready()&&!user()){<p>Sign in with your permanent account to create a campaign.</p><a href="/shared/create">Sign in</a>}
- @if(user()&&!campaign()){
-  <section><h2>Create a campaign</h2><p>Choose the two-event fixture or complete 2026 calendar, with frozen teams and both drivers. Six laps per event.</p>
-   <label>Player name<input #name value="Host" maxlength="40"></label>
+ @if(ready()&&(!user()||user()?.isAnonymous)){<p>Sign in with your permanent account to create a campaign.</p><a href="/login?returnTo=%2Fcampaigns%2Fnew">Sign in</a>}
+ @if(user()&&!user()?.isAnonymous&&!campaign()){
+  <section aria-label="Campaign settings"><p>Choose the two-event fixture or complete 2026 calendar, with frozen teams and both drivers. Six laps per event.</p>
+   <label>Player name<input #name [value]="playerName()" maxlength="40" autocomplete="nickname"></label>
    <label>Privacy<select #mode><option>Competitive</option><option>Family</option><option>Mixed</option></select></label>
    <label>Personnel<select #personnelMode aria-label="Personnel"><option value="preset">Preset rosters</option><option value="acquisition">Personnel acquisition · Provisional</option></select></label>
    <label>Content pack<select #contentVersion aria-label="Content pack"><option value="">Short fixture · Monza → Monaco</option><option value="release-2026-pilot-v1">Reviewed 2026 pilot · Monza → Monaco</option><option value="release-2026-personnel-rc1">2026 personnel candidate - Monza to Monaco</option><option value="release-2026-cards-v1">Full 2026 cards · 23 events and complete personnel</option><option value="release-2026-full-circuits-v1">Full 2026 calendar · 23 events</option></select></label>

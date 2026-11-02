@@ -1,3 +1,5 @@
+import {PlayerHome} from './home/player-home';
+import {AccountPage} from './account/account-page';
 import {CampaignPage} from './campaign/campaign-page';
 import {PreparationPage} from './preparation/preparation-page';
 import {QualifyingPage} from './qualifying/qualifying-page';
@@ -13,11 +15,22 @@ import { DriverCard } from "./ui/driver-card";
 import { max, lewis, unknown } from "./gallery/driver-fixtures";
 @Component({
   selector: "app-root",
-  imports: [CampaignPage,QualifyingPage,PreparationPage, DriverCard, TimingTower, ControllerGallery, ResultsGallery, RacePage, SharedLobby,OpenDisplay],
+  imports: [AccountPage,PlayerHome,CampaignPage,QualifyingPage,PreparationPage, DriverCard, TimingTower, ControllerGallery, ResultsGallery, RacePage, SharedLobby,OpenDisplay],
   templateUrl: "./app.html",
   styleUrl: "./app.css",
 })
 export class App {
+  constructor(){
+    if(location.pathname==='/shared/create'){
+      const query=new URLSearchParams(location.search);
+      if(!query.has('returnTo'))query.set('returnTo','/shared/new');
+      history.replaceState(null,'','/login?'+query.toString());
+    }
+    const view=new URLSearchParams(location.search).get('view');
+    if(location.pathname==='/'&&['public','controller','results'].includes(view??''))history.replaceState(null,'','/dev/gallery'+location.search+location.hash);
+  }
+  readonly accountView=location.pathname==='/login'||location.pathname==='/shared/create';
+  readonly galleryView=location.pathname==='/dev/gallery'||(location.pathname==='/'&&['public','controller','results'].includes(new URLSearchParams(location.search).get('view')??''));
   readonly campaignView=location.pathname.startsWith('/campaigns');
   readonly qualifyingView=location.pathname.startsWith('/qualifying/');
   readonly preparationView=location.pathname.startsWith('/preparation/');

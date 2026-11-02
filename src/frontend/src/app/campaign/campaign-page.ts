@@ -24,6 +24,8 @@ interface ConstructionTeam {recommendation?:ConstructionRecommendation|null;conf
 interface Joined {campaign:Campaign;weekend:{lobby:{sessionId:string};membership:{deviceId:string}}}
 @Component({selector:'app-campaign-page',imports:[ContentCard],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
 export class CampaignPage {
+ readonly creating=location.pathname==='/campaigns/new';
+ playerName(){return this.user()?.displayName?.trim()||localStorage.getItem('household-player-name')?.trim()||this.user()?.email?.split('@')[0]||'';}
  calendarView(event:Event):ContentCardViewModel{return {id:event.eventId,name:event.trackName,role:'Circuit',context:event.eventName,image:event.image??(this.campaign()?.contentVersion!=='release-2026-cards-v1'?legacyCircuitImage(event.trackId):null),facts:[{label:'Event',value:String(event.order)},...(event.weekendStart?[{label:'Weekend begins',value:event.weekendStart,wide:true},{label:'Weekend ends',value:event.weekendEnd??'',wide:true}]:[])],notes:event.summary?[event.summary]:[]};}
  personnelView(card:PersonnelCard){return personnelCard(card);}
  optionView(option:ConstructionOption):ContentCardViewModel{return {id:option.id,name:option.name,role:'Car option',priceLabel:option.cost+' credits',facts:Object.entries(option.modifiers).map(([key,value])=>({label:this.attributeLabel(key),value:(value>0?'+':'')+value})),notes:[option.summary,'Changes apply through the saved bounded construction rules.']};}
