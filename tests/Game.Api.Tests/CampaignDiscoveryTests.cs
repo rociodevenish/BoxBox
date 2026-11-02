@@ -34,7 +34,7 @@ public sealed class CampaignDiscoveryTests
   Assert.Empty(await outsider.GetFromJsonAsync<JsonElement[]>("/api/campaigns")??[]);
   var listing=await host.GetAsync("/api/campaigns");listing.EnsureSuccessStatusCode();Assert.Contains("no-store",listing.Headers.CacheControl!.ToString());
   var summary=Assert.Single((await listing.Content.ReadFromJsonAsync<JsonElement[]>())!);Assert.Equal(campaign.Campaign.CampaignId,summary.GetProperty("campaignId").GetString());Assert.Equal("host",summary.GetProperty("role").GetString());
-  Assert.Equal(new[]{"campaignId","eventNumber","hostName","lifecycle","role","trackName"},summary.EnumerateObject().Select(p=>p.Name).Order().ToArray());
+  Assert.Equal(new[]{"campaignId","campaignName","eventNumber","hostName","lifecycle","role","trackName"},summary.EnumerateObject().Select(p=>p.Name).Order().ToArray());
   (await member.PostAsJsonAsync("/api/lobbies/join",new{code=campaign.Weekend.Lobby.JoinCode,name="Sam"})).EnsureSuccessStatusCode();
   var joined=Assert.Single((await member.GetFromJsonAsync<JsonElement[]>("/api/campaigns"))!);Assert.Equal("member",joined.GetProperty("role").GetString());
   (await member.PostAsJsonAsync($"/api/campaigns/{campaign.Campaign.CampaignId}/return",new{})).EnsureSuccessStatusCode();

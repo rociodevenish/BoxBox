@@ -14,7 +14,7 @@ public sealed partial class CampaignCoordinator
      var saved=ReadOptional(id);if(saved is null)continue;var record=saved.Record;var current=record.Calendar[record.EventIndex];
      if(!weekends.IsCampaignMember(record.Calendar[0].SessionId,current.SessionId,identity))continue;
      var lobby=weekends.LobbyPublic(current.SessionId);
-     summaries.Add(new(id,record.Input.Name,record.HostUid==identity.Uid?"host":"member",CampaignRules.Lifecycle(record.Lifecycle,lobby.Lifecycle),current.Order,current.TrackName));
+     summaries.Add(new(id,record.Input.Name,record.HostUid==identity.Uid?"host":"member",CampaignRules.Lifecycle(record.Lifecycle,lobby.Lifecycle),current.Order,current.TrackName,CampaignName(record.Input)));
     }
     return summaries.OrderBy(s=>s.CampaignId,StringComparer.Ordinal).ToArray();
    }

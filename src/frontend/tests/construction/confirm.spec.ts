@@ -42,7 +42,7 @@ test('confirmation retries retain one locked car and hand off only after all tea
  await panel.getByRole('status').scrollIntoViewIfNeeded();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);await page.screenshot({path:captures+'/s13-02-confirmed-360.png'});
  for(const candidate of candidates.filter(candidate=>candidate.team.teamId!==team.teamId))await post('/api/lobbies/'+weekend+'/assignments',{teamId:candidate.team.teamId,playerId:null,deviceId:device,control:'Private'});
  await page.getByRole('button',{name:'Build untouched unclaimed teams automatically',exact:true}).click();await expect(panel).toHaveCount(0);const built=await get('/api/campaigns/'+campaignId+'?deviceId='+device);expect(built.constructionReadiness.filter((entry:{source:string})=>entry.source==='unclaimed-ai')).toHaveLength(10);
- await page.getByRole('button',{name:'Refresh campaign',exact:true}).click();await expect(page.getByRole('heading',{name:'Campaign created',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Refresh campaign',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Refresh campaign',exact:true}).click();await expect(page.getByRole('navigation',{name:'Campaign navigation',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Refresh campaign',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'Open personnel for '+teamName,exact:true}).click();
  const personnel=page.getByRole('region',{name:'Your private personnel',exact:true});
  const ledger=personnel.getByRole('region',{name:'Your personnel ledger',exact:true});

@@ -1,7 +1,7 @@
 import {Component,Input,OnDestroy,signal} from '@angular/core';
 import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
-interface Summary {campaignId:string;hostName:string;role:'host'|'member';lifecycle:string;eventNumber:number;trackName:string}
+interface Summary {campaignName?:string;campaignId:string;hostName:string;role:'host'|'member';lifecycle:string;eventNumber:number;trackName:string}
 @Component({selector:'app-campaign-resume',templateUrl:'./campaign-resume.html',styleUrl:'./campaign-resume.css'})
 export class CampaignResume implements OnDestroy {
  private account:User|null=null;private generation=0;private request:AbortController|null=null;
