@@ -9,9 +9,10 @@ for(const [kind,label] of [['strengthen','Strengthen'],['reduce-compromise','Red
   const reset=await request.post(fixture,{data:{operation:'reset',command:{}}});expect(reset.ok(),await reset.text()).toBeTruthy();let state=await reset.json();
   const drafts:Record<string,unknown>[]=[];const commits:string[]=[];
   await page.route('**/api/lobbies/synthetic-*/controllers?*',route=>route.fulfill({json:[{teamId:'team-01'}]}));
+  await page.route(/\/api\/lobbies\/synthetic-(second|third)$/,route=>route.fulfill({json:{sessionId:new URL(route.request().url()).pathname.split('/').at(-1),revision:1,lifecycle:'preparing',teams:[{teamId:'team-01',constructorId:'mclaren',constructorName:'McLaren',playerId:'synthetic-player',claimantName:'Refinement fixture',guestClaim:false,lastUsedBy:null,control:'Private',approved:true,assignmentRevision:1}]}}));
   await page.route('**/api/campaigns/synthetic-refinement**',async route=>{
    const url=new URL(route.request().url()),data=route.request().method()==='POST'?route.request().postDataJSON():null;
-   if(url.pathname.endsWith('/return'))return route.fulfill({json:{lobby:{sessionId:data?.nextEvent?'synthetic-third':'synthetic-second'},membership:{deviceId:'synthetic-device'}}});
+   if(url.pathname.endsWith('/return'))return route.fulfill({json:{lobby:{sessionId:data?.nextEvent?'synthetic-third':'synthetic-second'},membership:{deviceId:'synthetic-device',playerId:'synthetic-player',isHost:true}}});
    const operation=url.pathname.endsWith('/draft')?'draft':url.pathname.endsWith('/commit')?'commit':url.pathname.endsWith('/close')?'close':null;
    if(operation){if(operation==='draft')drafts.push(data);if(operation==='commit')commits.push(data.commandId);const result=await request.post(fixture,{data:{operation,command:data}});expect(result.ok(),await result.text()).toBeTruthy();state=await result.json();if(operation==='commit'&&commits.length===1)return route.abort('failed');return route.fulfill({json:operation==='close'?state.campaign:state.development});}
    return route.fulfill({json:url.pathname.includes('/development/teams/')?state.development:state.campaign});
