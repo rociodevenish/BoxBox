@@ -29,6 +29,19 @@ public sealed class CampaignDiscoveryTests
   Assert.Equal(new[]{"host","guest"},SessionMembershipIndex.Members(envelope));
  }
  private static string RecoveryHost=>Environment.GetEnvironmentVariable("F1_RECOVERY_HOST")??Environment.GetEnvironmentVariable("FIRESTORE_EMULATOR_HOST")??"127.0.0.1:19100";
+ [Fact]
+ public async Task Corrupt_legacy_session_transport_cannot_be_migrated_to_an_empty_membership_index()
+ {
+  using var durable=new FirestoreSessionStore("demo-f1game",RecoveryHost);var id="invalid-index-"+Guid.NewGuid().ToString("N");
+  var payload=JsonSerializer.Serialize(new{storageFormat="session-brotli-json-v1",uncompressedBytes=2,sha256=new string('0',64),data="AQID"});
+  durable.Write(id,null,payload,null);
+  try{
+   using var http=new HttpClient();http.DefaultRequestHeaders.Authorization=new("Bearer","owner");
+   using var request=new HttpRequestMessage(HttpMethod.Patch,$"http://{RecoveryHost}/v1/projects/demo-f1game/databases/(default)/documents/sessions/{id}?updateMask.fieldPaths=memberUids"){Content=JsonContent.Create(new{fields=new{}})};
+   (await http.SendAsync(request)).EnsureSuccessStatusCode();
+   Assert.Throws<InvalidDataException>(()=>durable.PrepareMembershipIndex());
+  }finally{var saved=durable.Read(id)!;durable.Write(id,saved.Version,"{}",null);}
+ }
  [Theory][InlineData(false)][InlineData(true)]
  public async Task Accounts_discover_unscheduled_hosted_and_joined_campaigns_without_private_details(bool durable)
  {
