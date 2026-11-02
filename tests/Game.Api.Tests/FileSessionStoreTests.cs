@@ -13,6 +13,8 @@ public sealed class FileSessionStoreTests
   var payload=System.Text.Json.JsonSerializer.Serialize(new{storageFormat="campaign-brotli-json-v1",uncompressedBytes=raw.Length,sha256=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(raw)),data=Convert.ToBase64String(compressed.ToArray())});
   ISessionStore store=new FileSessionStore(Path.Combine(Path.GetTempPath(),"boxbox-campaign-index-"+Guid.NewGuid().ToString("N")));
   store.Write("campaign-test",null,payload,null);Assert.Equal(payload,store.Read("campaign-test")!.Payload);Assert.Empty(store.FindByMember("alex"));
+  var damaged=payload.Replace("campaign-brotli-json-v1","session-brotli-json-v1").Replace(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(raw)),new string('0',64));
+  store.Write("damaged-recovery",null,damaged,null);Assert.Equal(damaged,store.Read("damaged-recovery")!.Payload);Assert.Empty(store.FindByMember("alex"));
  }
  [Fact]
  public async Task Concurrent_writers_cannot_overwrite_a_newer_saved_record()

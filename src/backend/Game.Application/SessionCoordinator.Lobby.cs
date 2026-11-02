@@ -53,7 +53,6 @@ public sealed partial class SessionCoordinator
    if(input is null||!ConstructorCatalogue.Any(t=>t.TeamId==input.TeamId))throw new SessionFault(SessionFailure.InvalidInput,"Choose one of the eleven teams.");
    if(lobby.Assignments.TryGetValue(input.TeamId,out var previous)){if(previous.PlayerId==member.PlayerId)return ProjectLobby(lobby);throw new SessionFault(SessionFailure.Conflict,"Another player already claimed this team.");}
    if(lobby.Assignments.Values.Any(a=>a.PlayerId==member.PlayerId))throw new SessionFault(SessionFailure.Conflict,"Each participant can claim one team. Ask the host to correct an assignment.");
-   var player=lobby.Players.Single(p=>p.Id==member.PlayerId);if(player.Guest!=identity.Guest)lobby.Players[lobby.Players.IndexOf(player)]=player with{Guest=identity.Guest};
    lobby.Revision++;lobby.Assignments.Add(input.TeamId,new(member.PlayerId,member.DeviceId,lobby.Input.Mode=="Family"?"Open":"Private",member.IsHost,lobby.Revision));Persist(lobby.Id);return ProjectLobby(lobby);
   }
  }
@@ -91,6 +90,7 @@ public sealed partial class SessionCoordinator
    if(lobby.Assignments.TryGetValue(input.TeamId,out var held)&&held.PlayerId!=input.PlayerId&&lobby.Players.Single(p=>p.Id==held.PlayerId).Guest)throw new SessionFault(SessionFailure.Conflict,"The guest must relinquish this constructor before another player can claim it.");
    if(input.PlayerId is null){lobby.Assignments.Remove(input.TeamId);lobby.Revision++;Persist(lobby.Id);return ProjectLobby(lobby);}
    var player=lobby.Players.SingleOrDefault(p=>p.Id==input.PlayerId)??throw new SessionFault(SessionFailure.InvalidInput,"Choose a participant from this household.");
+   if(player.Guest&&lobby.Assignments.Any(pair=>pair.Key!=input.TeamId&&pair.Value.PlayerId==player.Id))throw new SessionFault(SessionFailure.Conflict,"The guest must relinquish their current constructor before switching teams.");
    var device=input.DeviceId is null?lobby.Devices.FirstOrDefault(d=>d.Uid==player.Uid):lobby.Devices.SingleOrDefault(d=>d.Id==input.DeviceId);
    device=device??throw new SessionFault(SessionFailure.InvalidInput,"Choose a joined device.");
    if(device.Uid!=player.Uid && !(device.Uid==lobby.Host&&(player.Uid is null||input.Control=="SharedTablet"||input.Control=="Open")))throw new SessionFault(SessionFailure.Forbidden,"The selected device does not serve this participant.");
@@ -118,7 +118,12 @@ public sealed partial class SessionCoordinator
  private Lobby RequireLobby(string id){EnsureRecovered(id);return lobbies.GetValueOrDefault(id)??throw new SessionFault(SessionFailure.Unavailable,"Lobby unavailable.");}
  private static void RequireHost(Lobby lobby,AuthIdentity identity){if(lobby.Host!=identity.Uid)throw new SessionFault(SessionFailure.Forbidden,"Only this lobby's host can change assignments or start.");}
  private static string Name(string? value)=>!string.IsNullOrWhiteSpace(value)&&value.Trim().Length<=40?value.Trim():throw new SessionFault(SessionFailure.InvalidInput,"Use a player name from 1 to 40 characters.");
+ private static string? CampaignIdFor(Lobby lobby)
+ {
+  var separator=lobby.Id.IndexOf("-event-",StringComparison.Ordinal);
+  return lobby.CampaignPresets is not null&&separator==32&&lobby.Id[..separator].All(char.IsAsciiHexDigit)?lobby.Id[..separator]:null;
+ }
  private static LobbySnapshot ProjectLobby(Lobby lobby)=>new(lobby.Id,lobby.Code,"/shared/join?code="+lobby.Code,lobby.Revision,lobby.Lifecycle,lobby.Input.Mode,
   Array.AsReadOnly(lobby.Players.Select(p=>new LobbyPlayer(p.Id,p.Name,p.Uid is null,AssistanceSettings(lobby,p.Id))).ToArray()),
-  Array.AsReadOnly(ConstructorCatalogue.Select(t=>{var a=lobby.Assignments.GetValueOrDefault(t.TeamId);var player=a is null?null:lobby.Players.Single(p=>p.Id==a.PlayerId);var last=lobby.ModuleState.TryGetValue(ReleasedClaimPrefix+t.TeamId,out var json)?System.Text.Json.JsonSerializer.Deserialize<ReleasedClaim>(json,BrowserReplay.JsonOptions)?.Name:null;return new LobbyTeam(t.TeamId,t.Id,t.Name,a?.PlayerId,a?.Control??(lobby.Input.Mode=="Family"?"Open":"Private"),a?.Approved??false,a?.Revision??0,player?.Name,player?.Guest??false,a is null?last:null);}).ToArray()),Array.AsReadOnly(lobby.RequiredTeams),Array.AsReadOnly(lobby.ScriptedTeams),lobby.Race is null?null:"/race/display/"+lobby.Id,lobby.Race?.Paused??(lobby.ModuleState.ContainsKey(QualifyingModule)&&ReadQualifying(lobby).Paused),lobby.Race?.TimingPolicy??(lobby.ModuleState.ContainsKey(QualifyingModule)?ReadQualifying(lobby).TimingPolicy:BuildTimingPolicy(lobby,lobby.Assignments.Keys.ToArray())),lobby.CampaignPresets is not null&&lobby.Id.Length>32&&lobby.Id[32..].StartsWith("-event-",StringComparison.Ordinal)?lobby.Id[..32]:null);
+  Array.AsReadOnly(ConstructorCatalogue.Select(t=>{var a=lobby.Assignments.GetValueOrDefault(t.TeamId);var player=a is null?null:lobby.Players.Single(p=>p.Id==a.PlayerId);var last=lobby.ModuleState.TryGetValue(ReleasedClaimPrefix+t.TeamId,out var json)?System.Text.Json.JsonSerializer.Deserialize<ReleasedClaim>(json,BrowserReplay.JsonOptions)?.Name:null;return new LobbyTeam(t.TeamId,t.Id,t.Name,a?.PlayerId,a?.Control??(lobby.Input.Mode=="Family"?"Open":"Private"),a?.Approved??false,a?.Revision??0,player?.Name,player?.Guest??false,a is null?last:null);}).ToArray()),Array.AsReadOnly(lobby.RequiredTeams),Array.AsReadOnly(lobby.ScriptedTeams),lobby.Race is null?null:"/race/display/"+lobby.Id,lobby.Race?.Paused??(lobby.ModuleState.ContainsKey(QualifyingModule)&&ReadQualifying(lobby).Paused),lobby.Race?.TimingPolicy??(lobby.ModuleState.ContainsKey(QualifyingModule)?ReadQualifying(lobby).TimingPolicy:BuildTimingPolicy(lobby,lobby.Assignments.Keys.ToArray())),CampaignIdFor(lobby));
 }

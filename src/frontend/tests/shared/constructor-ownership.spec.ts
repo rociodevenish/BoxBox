@@ -10,6 +10,8 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
  await page.getByLabel('Your name',{exact:true}).fill('Alex owner');await page.getByLabel('Email',{exact:true}).fill('ownership-'+Date.now()+'@example.test');await page.getByLabel('Password',{exact:true}).fill('Local-test-password-123');await page.getByRole('button',{name:'Create account',exact:true}).click();
  await page.getByLabel('Campaign name',{exact:true}).fill('Ownership test');await page.getByRole('button',{name:'Create campaign',exact:true}).click();
  await page.getByRole('button',{name:'Claim McLaren',exact:true}).click();const campaign=page.url();
+ await page.getByRole('link',{name:'Player and team settings',exact:true}).click();await expect(page).toHaveURL(/\/shared\/manage\//);await expect(page.getByRole('heading',{name:'Campaign controls',exact:true})).toBeVisible();
+ await page.reload();await expect(page).toHaveURL(/\/shared\/manage\//);await expect(page.getByRole('heading',{name:'Campaign controls',exact:true})).toBeVisible();await page.goto(campaign);
  await page.getByRole('link',{name:'Event lobby · Players and teams',exact:true}).click();
  const people=page.getByRole('region',{name:'Connected players',exact:true});await expect(people.getByText('Alex owner · You',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:/^Claim /})).toHaveCount(0);

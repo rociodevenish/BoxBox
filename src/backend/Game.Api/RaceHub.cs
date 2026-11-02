@@ -15,7 +15,7 @@ public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,Ho
             var request=Context.GetHttpContext()!.Request;
             var identity=await auth.Verify(LobbyEndpoints.Token(request)??request.Query["access_token"].FirstOrDefault());
             var own=sessions.HouseholdQualifying(id,identity,deviceId,teamId);var group=$"qualifying-household:{id}:{teamId}:{own.AssignmentRevision}";
-            subscriptions.Add(Context.ConnectionId,id,teamId,own.AssignmentRevision);await Groups.AddToGroupAsync(Context.ConnectionId,group);
+            subscriptions.Add(Context.ConnectionId,id,teamId,own.AssignmentRevision);await Groups.AddToGroupAsync(Context.ConnectionId,group);await TrackPresence(id,identity,deviceId);
             try{var current=sessions.HouseholdQualifying(id,identity,deviceId,teamId);if(current.AssignmentRevision!=own.AssignmentRevision)throw new SessionFault(SessionFailure.Forbidden,"Assignment changed.");return current;}
             catch{await Groups.RemoveFromGroupAsync(Context.ConnectionId,group);throw;}
         }
@@ -48,7 +48,7 @@ public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,Ho
             var own=sessions.HouseholdPreparation(id,identity,deviceId,teamId);
             var group=$"preparation-household:{id}:{teamId}:{own.AssignmentRevision}";
             subscriptions.Add(Context.ConnectionId,id,teamId,own.AssignmentRevision);
-            await Groups.AddToGroupAsync(Context.ConnectionId,group);
+            await Groups.AddToGroupAsync(Context.ConnectionId,group);await TrackPresence(id,identity,deviceId);
             try { var current=sessions.HouseholdPreparation(id,identity,deviceId,teamId);
                 if(current.AssignmentRevision!=own.AssignmentRevision)throw new SessionFault(SessionFailure.Forbidden,"Controller assignment changed.");
                 return current; }
@@ -71,6 +71,13 @@ public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,Ho
     }
     public async Task UnsubscribeHouseholdPreparation(string id,string teamId,long revision)
     { subscriptions.Remove(Context.ConnectionId,id,teamId,revision); await Groups.RemoveFromGroupAsync(Context.ConnectionId,$"preparation-household:{id}:{teamId}:{revision}"); }
+    private async Task TrackPresence(string id,AuthIdentity identity,string deviceId)
+    {
+        var membership=sessions.LobbyMembership(id,identity,deviceId);var lobby=sessions.LobbyPublic(id);
+        await Groups.AddToGroupAsync(Context.ConnectionId,"lobby:"+id);Context.ConnectionAborted.ThrowIfCancellationRequested();
+        var snapshot=presence.Connect(Context.ConnectionId,id,lobby.Players.Single(player=>player.PlayerId==membership.PlayerId));
+        await Clients.Group("lobby:"+id).SendAsync("lobbyPresence",snapshot);
+    }
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         subscriptions.RemoveConnection(Context.ConnectionId);
@@ -90,10 +97,7 @@ public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,Ho
             var request=Context.GetHttpContext()!.Request;
             var identity=await auth.Verify(LobbyEndpoints.Token(request)??request.Query["access_token"].FirstOrDefault());
             var membership=sessions.LobbyMembership(id,identity,deviceId);
-            await Groups.AddToGroupAsync(Context.ConnectionId,"lobby:"+id);
-            var lobby=sessions.LobbyPublic(id);
-            var snapshot=presence.Connect(Context.ConnectionId,id,lobby.Players.Single(player=>player.PlayerId==membership.PlayerId));
-            await Clients.Group("lobby:"+id).SendAsync("lobbyPresence",snapshot);
+            await TrackPresence(id,identity,deviceId);
             return new(sessions.LobbyPublic(id),membership);
         } catch(SessionFault fault){throw new HubException(fault.Message);}
     }
@@ -101,7 +105,7 @@ public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,Ho
     {
         try {var request=Context.GetHttpContext()!.Request;var identity=await auth.Verify(LobbyEndpoints.Token(request)??request.Query["access_token"].FirstOrDefault());
             var own=sessions.HouseholdTeam(id,identity,deviceId,teamId);
-            var group="household:"+id+":"+teamId+":"+own.AssignmentRevision;subscriptions.Add(Context.ConnectionId,id,teamId,own.AssignmentRevision);await Groups.AddToGroupAsync(Context.ConnectionId,group);try{var current=sessions.HouseholdTeam(id,identity,deviceId,teamId);if(current.AssignmentRevision!=own.AssignmentRevision)throw new SessionFault(SessionFailure.Forbidden,"Controller assignment changed. Refresh current authority.");return current;}catch{await Groups.RemoveFromGroupAsync(Context.ConnectionId,group);throw;}
+            var group="household:"+id+":"+teamId+":"+own.AssignmentRevision;subscriptions.Add(Context.ConnectionId,id,teamId,own.AssignmentRevision);await Groups.AddToGroupAsync(Context.ConnectionId,group);await TrackPresence(id,identity,deviceId);try{var current=sessions.HouseholdTeam(id,identity,deviceId,teamId);if(current.AssignmentRevision!=own.AssignmentRevision)throw new SessionFault(SessionFailure.Forbidden,"Controller assignment changed. Refresh current authority.");return current;}catch{await Groups.RemoveFromGroupAsync(Context.ConnectionId,group);throw;}
         }catch(SessionFault fault){throw new HubException(fault.Message);}
     }
     public async Task<PublicSnapshot> SubscribePublic(string id)

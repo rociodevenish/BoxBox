@@ -20,7 +20,7 @@ npm start
 
 Wait for `All emulators ready`. The demo project is `demo-f1game`; Auth uses 127.0.0.1:19099, hub 19400 and logging 19450. The UI is disabled. This setup needs no Firebase cloud login or Java.
 
-For continued local playtesting, preserve emulator accounts too: run the Firebase CLI with `--import <local-auth-directory> --export-on-exit <local-auth-directory>` and stop it gracefully. Recreating an account with the same email after discarding emulator state creates a different identity and does not restore ownership of an old campaign.
+The `npm start` command preserves emulator accounts in ignored `.tools/local-auth` through import and export on graceful shutdown. Stop it gracefully before restarting the stack. For a separately launched Firebase CLI, use `--import <local-auth-directory> --export-on-exit <local-auth-directory>` too. Recreating an account with the same email after discarding emulator state creates a different identity and does not restore ownership of an old campaign.
 
 In another terminal at repository root:
 

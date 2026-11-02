@@ -16,4 +16,15 @@ The agreed seams are HTTP/SignalR integration, store/application restart recover
 
 Focused passing checks cover presence deduplication/disconnect, protected guest claims and explicit release, account constructor recovery on another device after an application restart, conditional concurrent local writes, and committed membership/join-code lookup recovery. The UI regression covers connected-player updates, owner labels, disconnect protection, release and claiming by another entrant.
 
-Full non-browser verification is in progress. Browser execution awaits Sean's explicit approval, and independent Standards/Spec review is pending. These pending items are not represented as passing acceptance.
+Non-browser results:
+
+- Tooling: 3 passing cases. Frontend type checking and production build pass; the existing initial-bundle and QR CommonJS warnings remain.
+- Simulation: 369/369 pass, retained in `.tools/reports/s20-04/simulation.trx`.
+- API: the corrected complete run passed 313/314 cases. Its remaining deliberately damaged-envelope storage test passed after a focused correction; combining results by stable test ID gives 314/314 passing cases with no unresolved failures. Retained records are `api-corrected.trx`, `storage-corrected.trx` and `verified-summary.json` under `.tools/reports/s20-04/`. This is not a claim that the initial full run was green.
+- The full pass exposed compressed campaign/session indexing compatibility failures. The index now distinguishes formats and treats unreadable lookup metadata as empty, leaving authoritative recovery validation to its existing reader. Recovery tests also unwrap supported transport envelopes before intentionally modifying fixtures.
+
+Independent Standards and Spec reviews both identified an indirect host-reassignment bypass of guest protection; this now rejects moving a guest who still holds another constructor. The management-route refresh regression is fixed, the constructor claim type is shared, and campaign ID parsing is named and validated. Authenticated preparation, qualifying and race controller subscriptions also register presence. Review follow-up is pending.
+
+The portable Java 21 runtime on this Windows host required its built-in TCP selector fallback for the Firestore emulator; the isolated check and subsequent tests succeeded with a nonexistent test-only `jdk.net.unixdomain.tmpdir`. No application transport or production JVM configuration changed.
+
+Browser execution awaits Sean's explicit approval. UI tests have been listed successfully but not executed, and visual layout has not been verified. These pending items are not represented as passing acceptance.

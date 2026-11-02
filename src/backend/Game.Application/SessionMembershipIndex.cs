@@ -15,7 +15,8 @@ public static class SessionMembershipIndex
   if(!root.TryGetProperty("schema",out var schema)||schema.GetString()!="session-recovery-v1"||!root.TryGetProperty("lobby",out var lobby)||lobby.ValueKind!=JsonValueKind.Object)return [];
   return lobby.GetProperty("players").EnumerateArray().Where(p=>p.TryGetProperty("uid",out var uid)&&uid.ValueKind==JsonValueKind.String).Select(p=>p.GetProperty("uid").GetString()!).Distinct(StringComparer.Ordinal).ToArray();
   }
-  catch(JsonException){return [];}
+  // Lookup metadata is advisory; the authoritative recovery reader owns validation.
+  catch(Exception error) when(error is JsonException or InvalidDataException or FormatException or InvalidOperationException){return [];}
  }
  // Versioned authored calendar identity; candidates must match authoritative saved calendars.
  public static string? CampaignCandidate(string sessionId)

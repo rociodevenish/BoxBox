@@ -18,6 +18,15 @@ public sealed class LobbyOwnershipTests
  private static HttpClient Client(WebApplicationFactory<Program> server,string token){var client=server.CreateClient();client.DefaultRequestHeaders.Authorization=new("Bearer",token);return client;}
  private static WebApplicationFactory<Program> PersistentServer(string path)=>LobbyTests.Server().WithWebHostBuilder(b=>b.UseSetting("Persistence:Mode","local").UseSetting("Persistence:LocalPath",path));
  [Fact]
+ public async Task Authenticated_preparation_connections_are_present_without_a_lobby_subscription()
+ {
+  await using var server=Server();var token=await LobbyTests.Identity(false);using var client=Client(server,token);
+  var created=await Post(client,"/api/campaigns",new{commandId=Guid.NewGuid().ToString(),name="Preparing Alex"});var campaign=created.GetProperty("campaign").GetProperty("campaignId").GetString();var id=created.GetProperty("weekend").GetProperty("lobby").GetProperty("sessionId").GetString();var device=created.GetProperty("weekend").GetProperty("membership").GetProperty("deviceId").GetString();
+  await Post(client,$"/api/lobbies/{id}/claims",new{teamId="team-01",deviceId=device});await Post(client,$"/api/campaigns/{campaign}/prepare",new{});
+  await using var hub=Hub(server,token);await hub.StartAsync();await hub.InvokeAsync<JsonElement>("SubscribeHouseholdPreparation",id,device,"team-01");
+  var connected=await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/presence");Assert.Equal("Preparing Alex",Assert.Single(connected.GetProperty("players").EnumerateArray()).GetProperty("name").GetString());
+ }
+ [Fact]
  public async Task Account_constructor_survives_application_restart_and_a_new_device_without_restoring_presence()
  {
   var directory=Path.Combine(Path.GetTempPath(),"boxbox-ownership-"+Guid.NewGuid().ToString("N"));var token=await LobbyTests.Identity(false);string campaign,id,device;
@@ -44,6 +53,7 @@ public sealed class LobbyOwnershipTests
   var claimed=await Post(guest,$"/api/lobbies/{id}/claims",new{teamId="team-02",deviceId=device});var team=claimed.GetProperty("teams")[1];
   Assert.Equal("Sam",team.GetProperty("claimantName").GetString());Assert.True(team.GetProperty("guestClaim").GetBoolean());
   Assert.Equal(HttpStatusCode.Conflict,(await entrant.PostAsJsonAsync($"/api/lobbies/{id}/claims",new{teamId="team-02",deviceId=otherDevice})).StatusCode);
+  Assert.Equal(HttpStatusCode.Conflict,(await host.PostAsJsonAsync($"/api/lobbies/{id}/assignments",new{teamId="team-03",playerId=first.GetProperty("membership").GetProperty("playerId").GetString(),deviceId=(string?)null,control="Private"})).StatusCode);
   var revision=team.GetProperty("assignmentRevision").GetInt64();
   Assert.Equal(HttpStatusCode.Forbidden,(await entrant.PostAsJsonAsync($"/api/lobbies/{id}/claims/release",new{teamId="team-02",deviceId=otherDevice,assignmentRevision=revision})).StatusCode);
   var released=await Post(guest,$"/api/lobbies/{id}/claims/release",new{teamId="team-02",deviceId=device,assignmentRevision=revision});
