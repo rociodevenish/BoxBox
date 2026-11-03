@@ -23,7 +23,7 @@ test('campaign names follow settings until edited and are shown after creation a
  await expect(navigation.getByRole('button')).toHaveCount(0);
  const refresh=page.getByRole('button',{name:'Refresh campaign',exact:true});
  await expect(refresh).toHaveText('');await expect(refresh).toBeEnabled();
- await expect(page.getByRole('region',{name:'Next campaign action',exact:true}).getByRole('heading',{name:'Choose your constructor',exact:true})).toBeVisible();
+ await expect(page.getByRole('region',{name:'Your team',exact:true}).getByRole('heading',{name:'Choose your constructor',exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole('heading',{name:'Friday night racing',level:1})).toBeVisible();
  await page.getByRole('link',{name:'My campaigns',exact:false}).click();
  await expect(page.getByRole('heading',{name:'Friday night racing',exact:true})).toBeVisible();
