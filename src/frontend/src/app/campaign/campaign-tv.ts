@@ -9,7 +9,7 @@ import type {PublicState} from '../race/race-session';
 import type {ConstructorLobby,LobbyPlayer} from '../shared/constructor-claim';
 import portraits from '../../../public/portraits/manifest.json';
 
-interface Event {eventId:string;order:number;trackId:string;trackName:string;eventName?:string;image?:CardImage}
+interface Event {sessionId:string;summary?:string;eventId:string;order:number;trackId:string;trackName:string;eventName?:string;image?:CardImage}
 interface Team {teamId:string;constructorName:string;drivers:{personId:string;name:string}[]}
 interface Readiness {teamId:string;finalReady:boolean;practiceSessions:number}
 interface Display {campaignId:string;campaignName:string;revision:number;lifecycle:string;calendar:Event[];teams:Team[];eventIndex:number;weekendId:string;readiness:Readiness[];nextPreparation:{eventId:string;sessionId:string;readiness:Readiness[]}|null;constructionReadiness:{teamId:string;ready:boolean}[]|null;development:{status:string;readiness:{teamId:string;committed:boolean}[]}|null;rostersReady:boolean;standings:{constructors:{id:string;position:number;points:number}[]}|null}
@@ -59,6 +59,7 @@ export class CampaignTv {
   catch{if(generation===this.generation)this.subscriptions.delete(method);}
  }
  event(){const state=this.campaign();return state?.nextPreparation?state.calendar.find(event=>event.eventId===state.nextPreparation!.eventId):state?.calendar[state.eventIndex];}
+ completed(event:Event){const state=this.campaign();return !!state&&(event.order<state.eventIndex+1||event.order===state.eventIndex+1&&['event-result-committed','season-complete'].includes(state.lifecycle));}
  image(event:Event){return imageUrl(event.image??legacyCircuitImage(event.trackId));}
  portrait(id:string){const asset=portraits.portraits.find(driver=>'driver-'+driver.driverId===id);return asset?'/'+asset.runtimeUrl:'';}
  claim(id:string){return this.lobby()?.teams.find(team=>team.teamId===id);}
