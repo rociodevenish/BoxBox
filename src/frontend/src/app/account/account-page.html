@@ -10,7 +10,7 @@
    <label>Email<input #email type="email" autocomplete="username" required /></label>
    <label>Password<input #password type="password" autocomplete="current-password" minlength="6" required /></label>
    <button class="primary" [disabled]="!ready()||busy()">{{busy()?'Please wait…':'Sign in'}}</button>
-   <div class="registration"><h2>New to Box Box?</h2><p>Create an account with the email and password above.</p>
+   <div class="registration" role="region" aria-label="Account registration"><h2>{{registrationPrompt()?'Create your account':'New to Box Box?'}}</h2>@if(registrationPrompt()){<p role="status">{{registrationPrompt()}}</p>}@else{<p>Create an account with the email and password above.</p>}
     <label>Your name<input #name [value]="savedName" maxlength="40" autocomplete="nickname" /></label>
     <button type="button" [disabled]="!ready()||busy()" (click)="email.reportValidity()&&password.reportValidity()&&account(name.value,email.value,password.value,true)">Create account</button>
    </div>
