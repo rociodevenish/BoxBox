@@ -16,7 +16,9 @@ public sealed partial class SessionCoordinator
         Dictionary<string,AcceptedQualifying> Commands,Dictionary<string,AcceptedQualifyingStart> Starts,
         DecisionTimingPolicy TimingPolicy,DateTimeOffset? Deadline,ScheduledWakeup? Wakeup,
         string Lifecycle="awaiting-decisions",bool Paused=false,double? Remaining=null,QualifyingResult? Result=null,QualifyingAttemptInput[]? Attempts=null,QualifyingResult[]? Results=null,QualifyingRank[]? Grid=null,Dictionary<string,DueTransitionInput>? ContinueCommands=null,Dictionary<string,RecordedQualifyingAdvice>? Assistance=null,
-        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] StartingTyreState? StartingTyres=null);
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] StartingTyreState? StartingTyres=null,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Dictionary<string,QualifyingDraft>? Drafts=null,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Dictionary<string,AcceptedQualifyingDraft>? DraftCommands=null);
 
     public StartQualifyingAck StartQualifying(string id,AuthIdentity identity,StartQualifyingCommand command)
     {
@@ -70,7 +72,7 @@ public sealed partial class SessionCoordinator
     public QualifyingPublicSnapshot QualifyingPublic(string id)
     {lock(gate){var lobby=RequireLobby(id);return ProjectQualifying(lobby,ReadQualifying(lobby));}}
     public QualifyingTeamSnapshot HouseholdQualifying(string id,AuthIdentity identity,string deviceId,string teamId)
-    {lock(gate){var access=AuthorisePreparationController(id,identity,deviceId,teamId);return ProjectQualifyingTeam(access.Lobby,ReadQualifying(access.Lobby),teamId,access.Assignment);}}
+    {lock(gate){var access=AuthorisePreparationController(id,identity,deviceId,teamId);return ProjectQualifyingTeam(access.Lobby,ReadQualifying(access.Lobby),teamId,access.Assignment,true);}}
     public QualifyingTeamSnapshot OpenQualifying(string id,string teamId)
     {lock(gate){var lobby=RequireLobby(id);var assignment=lobby.Assignments.GetValueOrDefault(teamId);
         if(lobby.Input.Mode=="Competitive"||assignment is null||!assignment.Approved||assignment.Control!="Open")throw new SessionFault(SessionFailure.Forbidden,"This team's qualifying choices are private.");
@@ -90,7 +92,7 @@ public sealed partial class SessionCoordinator
                 if(lobby.Race is {} committed)committed.StorageError=false;
                 return accepted.Ack;
             }
-            if(state.Starts.ContainsKey(key)||state.ContinueCommands?.ContainsKey(key)==true||ReadPreparation(lobby).Teams.Values.Any(t=>t.Commands.ContainsKey(key)))throw new SessionFault(SessionFailure.Conflict,"Command identity already belongs to another operation.");
+            if(state.DraftCommands?.ContainsKey(key)==true||state.Starts.ContainsKey(key)||state.ContinueCommands?.ContainsKey(key)==true||ReadPreparation(lobby).Teams.Values.Any(t=>t.Commands.ContainsKey(key)))throw new SessionFault(SessionFailure.Conflict,"Command identity already belongs to another operation.");
             var eligible=QualifyingDrivers(state).Where(c=>c.TeamId==teamId).Select(c=>c.EntryId).Order(StringComparer.Ordinal).ToArray();
             if(eligible.Length==0||!choices.Select(c=>c.EntryId).SequenceEqual(eligible)||choices.Any(c=>c.Approach is not ("Safe" or "Push" or "All-Out")))
                 throw new SessionFault(SessionFailure.InvalidInput,"Lock exactly one Safe, Push or All-Out choice for each eligible driver.");
@@ -163,8 +165,8 @@ public sealed partial class SessionCoordinator
             state.StartingTyres?.Observed??state.Input.Conditions?.Observed,state.Input.Conditions,state.StartingTyres is null?null:true,
             state.StartingTyres is null?null:Enum.GetNames<TyreCompound>(),state.StartingTyres?.Observed is {} observed?StartingSuitability(observed):null,circuit.Image);
     }
-    private static QualifyingTeamSnapshot ProjectQualifyingTeam(Lobby lobby,QualifyingState state,string team,Assignment assignment)=>state.StartingTyres is not null?ProjectStartingTyreTeam(lobby,state,team,assignment):new(lobby.Id,team,state.WindowRevision,assignment.Revision,state.Session,
-        state.Lifecycle,state.Locks.ContainsKey(team),QualifyingDrivers(state).Where(c=>c.TeamId==team).ToArray(),state.Locks.GetValueOrDefault(team)?.Choices,ProjectQualifyingAdvice(state,team),state.Locks.GetValueOrDefault(team)?.Source,state.Locks.GetValueOrDefault(team)?.PolicyVersion,Forecast:QualifyingForecast(state,team));
+    private static QualifyingTeamSnapshot ProjectQualifyingTeam(Lobby lobby,QualifyingState state,string team,Assignment assignment,bool includeDraft=false)=>state.StartingTyres is not null?ProjectStartingTyreTeam(lobby,state,team,assignment):new(lobby.Id,team,state.WindowRevision,assignment.Revision,state.Session,
+        state.Lifecycle,state.Locks.ContainsKey(team),QualifyingDrivers(state).Where(c=>c.TeamId==team).ToArray(),state.Locks.GetValueOrDefault(team)?.Choices,ProjectQualifyingAdvice(state,team),state.Locks.GetValueOrDefault(team)?.Source,state.Locks.GetValueOrDefault(team)?.PolicyVersion,Forecast:QualifyingForecast(state,team),DraftChoices:includeDraft?CurrentQualifyingDraft(state,team)?.Choices:null,DraftRevision:includeDraft?CurrentQualifyingDraft(state,team)?.Revision??0:0);
     public IReadOnlyList<QualifyingTeamSnapshot> QualifyingControllerUpdates(string id)
-    {lock(gate){var lobby=RequireLobby(id);var state=ReadQualifying(lobby);return lobby.Assignments.Select(p=>ProjectQualifyingTeam(lobby,state,p.Key,p.Value)).ToArray();}}
+    {lock(gate){var lobby=RequireLobby(id);var state=ReadQualifying(lobby);return lobby.Assignments.Select(p=>ProjectQualifyingTeam(lobby,state,p.Key,p.Value,true)).ToArray();}}
 }

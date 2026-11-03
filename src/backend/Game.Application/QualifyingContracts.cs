@@ -6,6 +6,8 @@ public sealed record StartQualifyingCommand(string CommandId,long? Revision);
 public sealed record StartQualifyingAck(string CommandId,string SessionId,long Revision,string Session,string ContextId);
 public sealed record QualifyingCommand(string CommandId,string Session,long? Revision,long? AssignmentRevision,IReadOnlyList<QualifyingChoice>? Choices);
 public sealed record QualifyingAck(string CommandId,string SessionId,string TeamId,string Session,long Revision,string Lifecycle);
+public sealed record QualifyingDraftCommand(string CommandId,string Session,long? Revision,long? AssignmentRevision,long? DraftRevision,IReadOnlyList<QualifyingChoice>? Choices);
+public sealed record QualifyingDraftAck(string CommandId,string SessionId,string TeamId,string Session,long DraftRevision);
 public sealed record QualifyingDriver(string EntryId,string DriverId,string Name,string Slug,string TeamId,
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] CardImage? Image=null);
 public sealed record QualifyingTeamStatus(string TeamId,bool Locked,string? Source);
@@ -24,7 +26,9 @@ public sealed record QualifyingTeamSnapshot(string SessionId,string TeamId,long 
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] TeamWeatherForecast? Forecast=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<StartingTyreChoice>? StartingCompounds=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<StartingTyreChoice>? StartingFallback=null,
-    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] StartingTyreGuidance? StartingGuidance=null);
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] StartingTyreGuidance? StartingGuidance=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<QualifyingChoice>? DraftChoices=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] long DraftRevision=0);
 public sealed record StartingTyreGuidance(string HelpLevel,bool AutoAcceptRecommendation,string PolicyVersion,string Explanation,IReadOnlyList<StartingTyreChoice>? Suggested,IReadOnlyList<string> Options);
 public sealed record QualifyingAssistance(string HelpLevel,bool AutoAcceptRecommendation,string Session,long WindowRevision,string PolicyVersion,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<QualifyingPolicyCar>? Cars);
 

@@ -70,7 +70,7 @@ public sealed partial class SessionCoordinator
             var choices=command.Choices.OrderBy(c=>c.EntryId,StringComparer.Ordinal).ToArray();
             var fingerprint=JsonSerializer.Serialize(new{Operation="starting-tyres",id,teamId,command.Revision,command.AssignmentRevision,Choices=choices});
             if(tyres.Commands.TryGetValue(key,out var accepted))return accepted.Fingerprint==fingerprint?accepted.Ack:throw new SessionFault(SessionFailure.Conflict,"Command identity changed.");
-            if(state.Commands.ContainsKey(key)||state.Starts.ContainsKey(key)||state.ContinueCommands?.ContainsKey(key)==true||ReadPreparation(lobby).Teams.Values.Any(t=>t.Commands.ContainsKey(key)))
+            if(state.DraftCommands?.ContainsKey(key)==true||state.Commands.ContainsKey(key)||state.Starts.ContainsKey(key)||state.ContinueCommands?.ContainsKey(key)==true||ReadPreparation(lobby).Teams.Values.Any(t=>t.Commands.ContainsKey(key)))
                 throw new SessionFault(SessionFailure.Conflict,"Command identity belongs to another operation.");
             var entries=AllQualifyingDrivers(state).Where(d=>d.TeamId==teamId).Select(d=>d.EntryId).Order(StringComparer.Ordinal);
             if(!choices.Select(c=>c.EntryId).SequenceEqual(entries)||choices.Any(c=>!Enum.TryParse<TyreCompound>(c.Compound,false,out var compound)||!Enum.IsDefined(compound)||compound.ToString()!=c.Compound))

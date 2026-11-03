@@ -29,7 +29,7 @@ test('frozen full-release cards remain readable on phone/tablet/public TV and re
   if(state.lifecycle==='starting-tyres'||!state.result){
    const drivers=page.locator('.driver');await expect(drivers.first()).toBeVisible();
    for(const driver of await drivers.all())await (state.lifecycle==='starting-tyres'?driver.getByRole('radio').first():driver.getByRole('radio',{name:/^Push/})).check();
-   await page.getByRole('button',{name:'Lock team choices',exact:true}).click();
+   await page.getByRole('button',{name:'Confirm choices',exact:true}).click();
   }else{await page.getByRole('button',{name:'Continue to next session',exact:true}).click();}
   await expect.poll(async()=>(await(await request.get('/api/lobbies/'+id+'/qualifying')).json()).revision).toBeGreaterThan(state.revision);
  }

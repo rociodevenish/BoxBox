@@ -44,7 +44,7 @@ public sealed partial class SessionCoordinator
                 var lobby=RequireLobby(id);RequireHost(lobby,identity);var state=ReadQualifying(lobby);
                 var commands=state.ContinueCommands??[];
                 if(commands.TryGetValue(input.CommandId,out var saved))return saved==input?ProjectQualifying(lobby,state):throw new SessionFault(SessionFailure.Conflict,"Continue identity was already used differently.");
-                if(state.Commands.ContainsKey(input.CommandId)||state.Starts.ContainsKey(input.CommandId))throw new SessionFault(SessionFailure.Conflict,"Command identity already belongs to another operation.");
+                if(state.DraftCommands?.ContainsKey(input.CommandId)==true||state.Commands.ContainsKey(input.CommandId)||state.Starts.ContainsKey(input.CommandId))throw new SessionFault(SessionFailure.Conflict,"Command identity already belongs to another operation.");
                 if(state.Paused||state.Lifecycle!="session-result"||Stage(state)!=input.Phase||state.WindowRevision!=input.WindowRevision)return ProjectQualifying(lobby,state);
                 commands[input.CommandId]=input;state=OpenQualifyingStage(lobby,state with{ContinueCommands=commands});
                 lobby.Revision++;WriteQualifying(lobby,state);Persist(id);snapshot=ProjectQualifying(lobby,state);
@@ -98,7 +98,7 @@ public sealed partial class SessionCoordinator
         lock(gate)
         {
             var lobby=RequireLobby(id);display=ProjectQualifying(lobby,ReadQualifying(lobby));teams=QualifyingControllerUpdates(id);
-            open=lobby.Input.Mode=="Competitive"?[]:teams.Where(t=>lobby.Assignments[t.TeamId].Approved&&lobby.Assignments[t.TeamId].Control=="Open").ToArray();
+            open=lobby.Input.Mode=="Competitive"?[]:teams.Where(t=>lobby.Assignments[t.TeamId].Approved&&lobby.Assignments[t.TeamId].Control=="Open").Select(team=>team with{DraftChoices=null,DraftRevision=0}).ToArray();
         }
         try{await notifications.PublishQualifying(display,teams,open);}catch(Exception){/* Recovery snapshot is authoritative. */}
         Session? race;lock(gate)race=lobbies.GetValueOrDefault(id)?.Race;
