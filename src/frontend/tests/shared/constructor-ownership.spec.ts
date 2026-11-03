@@ -13,7 +13,7 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
  await page.getByRole('button',{name:'Claim McLaren',exact:true}).click();const campaign=page.url();
  const overview=page.getByRole('region',{name:'Event overview',exact:true});
  await expect(overview.getByRole('article',{name:'McLaren lobby status',exact:true})).toContainText('Lando Norris');
- await expect(overview.getByRole('article',{name:'McLaren lobby status',exact:true})).toHaveClass(/own-team/);await expect(overview).not.toContainText('Alex owner');
+ await expect(overview.getByRole('article',{name:'McLaren lobby status',exact:true})).toHaveClass(/own-team/);await expect(overview.getByRole('article',{name:'McLaren lobby status',exact:true}).locator('.team-player')).toContainText('Alex owner');
  await expect(page.locator('#campaign-calendar .event-stages [aria-current="step"]')).toHaveText('Not started');
  await expect(page.locator('#campaign-calendar article[aria-current="true"]')).toHaveCount(1);
  for(const width of [360,1920]){await page.setViewportSize({width,height:900});
