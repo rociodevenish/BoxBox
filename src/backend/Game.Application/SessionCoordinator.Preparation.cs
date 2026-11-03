@@ -22,9 +22,13 @@ public sealed partial class SessionCoordinator
     private sealed record PreparedTeam(WeekendPreset Preset, WeekendSetup Setup, EffectiveWeekend Effective,
         long Revision, string Lifecycle, Dictionary<string, AcceptedSetup> Commands, RecordedPractice? Practice = null,
         string Source = "human",IReadOnlyList<RecordedPreparationChoice>? AutomaticChoices=null,
-        CurrentWeather? Observed=null,TeamWeatherForecast? Forecast=null,IReadOnlyList<RecordedPackageSelection>? PackageChoices=null);
+        CurrentWeather? Observed=null,TeamWeatherForecast? Forecast=null,IReadOnlyList<RecordedPackageSelection>? PackageChoices=null,
+        IReadOnlyList<RecordedPractice>? PracticeHistory=null);
     private sealed record RecordedPractice(WeekendPreset Preset, int Laps, WeekendSetup Setup, int Seed,
         string ModelVersion, PracticeAssessment Result);
+    private const int PracticeSessionLimit=3;
+    private static IReadOnlyList<RecordedPractice> PracticeSessions(PreparedTeam team)=>
+        team.PracticeHistory??(team.Practice is {} practice?[practice]:[]);
     private sealed record AcceptedFreeze(string Fingerprint, FreezePreparationAck Ack);
     private sealed record PreparedLobby(string Version, Dictionary<string, PreparedTeam> Teams,
         FrozenPreparationContext? Frozen = null, Dictionary<string, AcceptedFreeze>? FreezeCommands = null);
@@ -136,15 +140,16 @@ public sealed partial class SessionCoordinator
             var fingerprint=JsonSerializer.Serialize(new {Operation="practice",Session=id,Team=teamId,command.Revision,
                 command.AssignmentRevision,Version=PreparationModule});
             if(PreparationReceipt(team,key,fingerprint) is {} accepted)return accepted;
-            if(lobby.Lifecycle!="preparing" || team.Lifecycle!="provisional" || team.Practice is not null)
-                throw new SessionFault(SessionFailure.Conflict,"This team already assessed practice or cannot assess in this lifecycle.");
+            var sessions=PracticeSessions(team);
+            if(lobby.Lifecycle!="preparing" || team.Lifecycle is not ("provisional" or "assessed") || sessions.Count>=PracticeSessionLimit)
+                throw new SessionFault(SessionFailure.Conflict,"Practice is limited to three sessions per event and requires editable preparation.");
             if(command.Revision!=team.Revision)
                 throw new SessionFault(SessionFailure.Conflict,"Setup changed. Recover the saved revision before confirming practice.");
-            var seed=lobby.Input.Seed!.Value;
+            var seed=unchecked(lobby.Input.Seed!.Value+sessions.Count*104729);
             var result=WeekendPreparation.Assess(team.Preset,lobby.Input.Laps!.Value,team.Setup,seed);
             var recorded=new RecordedPractice(team.Preset,lobby.Input.Laps.Value,team.Setup,seed,
                 WeekendPreparation.PracticeModelVersion,result);
-            var next=team with {Practice=recorded,Revision=team.Revision+1,Lifecycle="assessed"};
+            var next=team with {Practice=recorded,PracticeHistory=[..sessions,recorded],Revision=team.Revision+1,Lifecycle="assessed"};
             var ack=new SetupAck(key,id,teamId,next.Revision,next.Lifecycle);
             next.Commands[key]=new(fingerprint,ack);state.Teams[teamId]=next;
             lobby.Revision++;WritePreparation(lobby,state);Persist(id);return ack;
@@ -171,12 +176,12 @@ public sealed partial class SessionCoordinator
             var fingerprint=JsonSerializer.Serialize(new {Operation=reopen?"reopen":"confirm",Session=id,Team=teamId,
                 command.Revision,command.AssignmentRevision,Version=PreparationModule});
             if(PreparationReceipt(team,key,fingerprint) is {} accepted)return accepted;
-            if(lobby.Lifecycle!="preparing" || team.Lifecycle!=(reopen?"final-ready":"assessed") || team.Practice is null)
+            if(lobby.Lifecycle!="preparing" || (reopen?team.Lifecycle!="final-ready":team.Lifecycle is not ("provisional" or "assessed")))
                 throw new SessionFault(SessionFailure.Conflict,"Preparation cannot change readiness in this lifecycle.");
             if(command.Revision!=team.Revision)
                 throw new SessionFault(SessionFailure.Conflict,"Setup changed. Recover the saved revision before confirmation.");
             team.Setup.Validate();
-            var next=team with {Revision=team.Revision+1,Lifecycle=reopen?"assessed":"final-ready"};
+            var next=team with {Revision=team.Revision+1,Lifecycle=reopen?(team.Practice is null?"provisional":"assessed"):"final-ready"};
             var ack=new SetupAck(key,id,teamId,next.Revision,next.Lifecycle);
             next.Commands[key]=new(fingerprint,ack);state.Teams[teamId]=next;
             lobby.Revision++;WritePreparation(lobby,state);Persist(id);return ack;
@@ -204,7 +209,7 @@ public sealed partial class SessionCoordinator
             if(lobby.Lifecycle!="preparing" || state.Frozen is not null || command.Revision!=lobby.Revision)
                 throw new SessionFault(SessionFailure.Conflict,"Preparation changed or is already frozen.");
             if(!state.Teams.Keys.Order(StringComparer.Ordinal).SequenceEqual(ConstructorCatalogue.Select(t=>t.TeamId).Order(StringComparer.Ordinal))
-                || state.Teams.Values.Any(t=>t.Lifecycle!="final-ready" || t.Practice is null))
+                || state.Teams.Values.Any(t=>t.Lifecycle!="final-ready"))
                 throw new SessionFault(SessionFailure.Conflict,"Every team must be final-ready before qualifying can freeze preparation.");
             foreach(var (teamId,team) in state.Teams)
             {
@@ -269,6 +274,17 @@ public sealed partial class SessionCoordinator
                 || (t.Practice is not null && (t.Practice.ModelVersion!=WeekendPreparation.PracticeModelVersion
                     || t.Practice.Result.Feedback.ModelVersion!=WeekendPreparation.PracticeModelVersion))))
             throw new SessionFault(SessionFailure.Conflict,"Saved preparation model is incompatible; preserved inputs require the compatible deployment.");
+        foreach(var team in state.Teams.Values)
+        {
+            var sessions=PracticeSessions(team);
+            if(sessions.Count>PracticeSessionLimit || (sessions.Count==0)!=(team.Practice is null)
+                || sessions.Any(p=>p.ModelVersion!=WeekendPreparation.PracticeModelVersion
+                    || p.Result.Feedback.ModelVersion!=WeekendPreparation.PracticeModelVersion
+                    || p.Preset.Circuit.Id!=team.Preset.Circuit.Id || p.Laps!=lobby.Input.Laps
+                    || p.Setup!=p.Result.Feedback.Setup)
+                || sessions.Count>0&&JsonSerializer.Serialize(sessions[^1],BrowserReplay.JsonOptions)!=JsonSerializer.Serialize(team.Practice,BrowserReplay.JsonOptions))
+                throw new SessionFault(SessionFailure.Conflict,"Saved practice history is incompatible; preserve it for recovery.");
+        }
         ValidatePackageChoices(state);
         return state;
     }
@@ -314,11 +330,15 @@ public sealed partial class SessionCoordinator
     private PreparationTeamSnapshot ProjectPreparationTeam(Lobby lobby,PreparedTeam team,string teamId,Assignment assignment)=>
         new(lobby.Id,teamId,team.Revision,assignment.Revision,team.Lifecycle,team.Setup,RacePackages.Migrate(team.Preset),
             team.Effective.Summary,team.Effective.SetupModelVersion,
-            team.Practice is null ? null : new PracticeSnapshot(team.Practice.Result.Feedback.ModelVersion,
-                team.Practice.Result.Feedback.Setup,team.Practice.Result.Feedback.CircuitFeedback,
-                team.Practice.Result.Feedback.Compromises,team.Practice.Result.Feedback.Drivers,
-                RacePackages.Migrate(team.Practice.Preset).SelectedPackage,
-                RacePackages.Selected(RacePackages.Migrate(team.Practice.Preset)).Name),ProjectPreparationGuidance(lobby,team,assignment),team.Observed,team.Forecast,team.Preset.Cars[0].Driver.Presentation is null?null:ConstructionPreview.SimpleGroups(team.Preset.Cars[0].Car.Ratings));
+            team.Practice is null ? null : ProjectPractice(team.Practice,PracticeSessions(team).Count),
+            ProjectPreparationGuidance(lobby,team,assignment),team.Observed,team.Forecast,
+            team.Preset.Cars[0].Driver.Presentation is null?null:ConstructionPreview.SimpleGroups(team.Preset.Cars[0].Car.Ratings),
+            PracticeSessions(team).Select((practice,index)=>ProjectPractice(practice,index+1)).ToArray(),PracticeSessionLimit);
+
+    private static PracticeSnapshot ProjectPractice(RecordedPractice practice,int sessionNumber)=>
+        new(practice.Result.Feedback.ModelVersion,practice.Result.Feedback.Setup,practice.Result.Feedback.CircuitFeedback,
+            practice.Result.Feedback.Compromises,practice.Result.Feedback.Drivers,
+            RacePackages.Migrate(practice.Preset).SelectedPackage,RacePackages.Selected(RacePackages.Migrate(practice.Preset)).Name,sessionNumber);
 
     // Explicit preset identity; constructor metadata and illustrative card stars never provide coefficients.
     private static readonly (string First,string Second)[] PreparationDrivers = [

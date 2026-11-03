@@ -30,9 +30,12 @@ The race order ranked by laps completed, then progress within the current lap.
 A team's Aero, Mechanical and Tyres choices for both cars at one event. Setup redistributes performance through compromises.
 _Avoid_: Upgrade, Race Package
 
+**Practice Session**:
+An optional preparation run of a team's chosen Race Package and Weekend Setup, providing feedback for both drivers.
+
 **Practice Assessment**:
-The one lightweight assessment of a confirmed provisional Weekend Setup, giving feedback for both drivers before final revision.
-_Avoid_: Practice Session, Reroll
+The recorded uncertain feedback from one Practice Session, tied to the Race Package and Weekend Setup tested in that session.
+_Avoid_: Reroll
 
 **Final-Ready**:
 A team's confirmed preparation awaiting the start of qualifying. Its readiness is distinct from the qualifying lock.

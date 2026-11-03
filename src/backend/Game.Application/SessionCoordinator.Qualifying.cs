@@ -38,7 +38,7 @@ public sealed partial class SessionCoordinator
             if(preparation.Teams.Values.Any(t=>t.Commands.ContainsKey(key))||preparation.FreezeCommands?.ContainsKey(key)==true)
                 throw new SessionFault(SessionFailure.Conflict,"Command identity already belongs to preparation.");
             if(lobby.Lifecycle!="preparing"||command.Revision!=lobby.Revision||preparation.Frozen is not null
-                ||preparation.Teams.Count!=ConstructorCatalogue.Length||preparation.Teams.Values.Any(t=>t.Lifecycle!="final-ready"||t.Practice is null))
+                ||preparation.Teams.Count!=ConstructorCatalogue.Length||preparation.Teams.Values.Any(t=>t.Lifecycle!="final-ready"))
                 throw new SessionFault(SessionFailure.Conflict,"Every team must be final-ready. Accepted human preparation is never replaced.");
             foreach(var team in preparation.Teams.Values)
             {
