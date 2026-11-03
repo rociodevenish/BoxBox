@@ -20,6 +20,11 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
   const bounds=await Promise.all([page.locator('header'),page.getByRole('navigation',{name:'Campaign navigation'}),page.locator('#campaign-calendar'),overview,page.getByRole('region',{name:'Your team',exact:true}),page.getByRole('region',{name:'Season credits',exact:true})].map(element=>element.boundingBox()));
   for(let index=1;index<bounds.length;index++)expect(bounds[index]!.y).toBeGreaterThanOrEqual(bounds[index-1]!.y+bounds[index-1]!.height);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const row=overview.getByRole('article',{name:'Ferrari lobby status',exact:true});
+  const team=await row.getByRole('heading',{name:'Ferrari',exact:true}).boundingBox(),assigned=await row.locator('.team-player').boundingBox(),stage=await row.locator('.team-stage').boundingBox(),roster=await row.locator('.team-roster').boundingBox();
+  expect(assigned!.y).toBeGreaterThanOrEqual(team!.y+team!.height);expect(stage!.x).toBeGreaterThan(team!.x);expect(roster!.x).toBeGreaterThan(stage!.x);
+  if(width===1920)expect((await row.boundingBox())!.height).toBeLessThanOrEqual(80);
+
  }
  const management=page.getByRole('region',{name:'Campaign management',exact:true});
  await expect(management.getByRole('button',{name:'Begin event preparation',exact:true})).toBeVisible();
