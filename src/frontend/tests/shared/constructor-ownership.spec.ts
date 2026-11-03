@@ -14,7 +14,7 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
  const overview=page.getByRole('region',{name:'Event overview',exact:true});
  await expect(overview.getByRole('article',{name:'McLaren lobby status',exact:true})).toContainText('Lando Norris');
  await expect(overview.getByRole('article',{name:'McLaren lobby status',exact:true})).toHaveClass(/own-team/);await expect(overview.getByRole('article',{name:'McLaren lobby status',exact:true}).locator('.team-player')).toContainText('Alex owner');
- await expect(page.locator('#campaign-calendar .event-stages [aria-current="step"]')).toHaveText('Not started');
+ await expect(page.locator('#campaign-calendar .event-stages [aria-current="step"]')).toHaveCount(0);await expect(page.locator('#campaign-calendar .event-stages')).not.toContainText('Not started');
  await expect(page.locator('#campaign-calendar article[aria-current="true"]')).toHaveCount(1);
  for(const width of [360,1920]){await page.setViewportSize({width,height:900});
   const bounds=await Promise.all([page.locator('header'),page.getByRole('navigation',{name:'Campaign navigation'}),page.locator('#campaign-calendar'),overview,page.getByRole('region',{name:'Your team',exact:true}),page.getByRole('region',{name:'Season credits',exact:true})].map(element=>element.boundingBox()));
