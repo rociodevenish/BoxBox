@@ -43,10 +43,10 @@
    @if(season.lifecycle==='created'){<p role="status">{{myConstructor()?'Waiting for the host to begin event preparation.':'Choose your constructor above to join the campaign.'}}</p>}
    @if(season.lifecycle==='acquiring'){@for(teamId of controlledTeams();track teamId){<button (click)="openPersonnel(teamId)" [disabled]="busy()">Open personnel for {{teamName(teamId)}}</button>}}
    @if(season.lifecycle==='constructing'){<div class="teams">@for(teamId of controlledTeams();track teamId){<button (click)="openConstruction(teamId)" [disabled]="busy()">Open construction for {{teamName(teamId)}}</button>}</div>}
-   @if(season.lifecycle==='event-preparation'){<p>Prepare your cars for the upcoming event.</p>@for(teamId of controlledTeams();track teamId){<a [href]="'/preparation/'+season.weekendId+'?team='+teamId">Prepare {{teamName(teamId)}}</a>}}
+   @if(season.lifecycle==='event-preparation'){@for(teamId of pendingPreparationTeams();track teamId){<a [href]="'/preparation/'+season.weekendId+'?team='+teamId">Prepare {{teamName(teamId)}}</a>}@if(controlledTeams().length&&!pendingPreparationTeams().length){<p role="status">{{preparationWait()}}</p>}}
    @if(season.lifecycle==='active-weekend'){<p>Continue the current event.</p><a [href]="'/qualifying/'+season.weekendId">Open qualifying</a><a [href]="'/race/display/'+season.weekendId">Public race display</a>}
    @if(season.development;as development){@for(teamId of controlledTeams();track teamId){<button (click)="openDevelopment(teamId)" [disabled]="busy()">{{development.status==='open'?'Open private development for ':'Review private project summary for '}}{{teamName(teamId)}}</button>}}
-   @if(season.nextPreparation){<button (click)="openNext()" [disabled]="busy()||season.development?.status==='open'">Return to my next-event preparation</button>}
+   @if(season.nextPreparation){@if(pendingPreparationTeams(true).length){<button (click)="openNext()" [disabled]="busy()||season.development?.status==='open'">Return to my next-event preparation</button>}@else if(controlledTeams().length){<p role="status">{{preparationWait(true)}}</p>}}
    @if(season.lifecycle==='event-result-committed'&&!season.nextPreparation){<p role="status">Waiting for the host to open next-event preparation.</p>}
    @if(season.lifecycle==='season-complete'){<p role="status">Season complete. Review your results and standings below.</p>}
    @if((season.lifecycle==='acquiring'||season.lifecycle==='constructing'||season.lifecycle==='event-preparation')&&!controlledTeams().length){<p role="status">Choose a constructor or wait for the host to approve your team.</p>}
@@ -147,13 +147,13 @@
     @if(season.lifecycle==='event-preparation'){
      <p>Review team readiness. You can record disclosed AI preparation for absent players without changing ownership or existing practice.</p>
      @for(team of season.readiness;track team.teamId){@if(!team.finalReady){<button (click)="prepareAbsent(team.teamId)" [disabled]="busy()">Host: use disclosed AI preparation for {{teamName(team.teamId)}}</button>}}
-     <a [href]="'/shared/manage/'+season.weekendId">Open preparation controls</a><button (click)="begin()" [disabled]="busy()||!season.canStart">{{season.eventIndex===0?'Start first weekend':'Start weekend'}}</button>
+     <button (click)="begin()" [disabled]="busy()||!season.canStart">Start weekend</button>
     }
     @if(season.lifecycle==='event-result-committed'&&season.eventIndex+1<season.calendar.length&&!season.nextPreparation){<button (click)="prepareNext()" [disabled]="busy()">Open next-event preparation</button>}
     @if(season.development;as development){@if(development.status==='open'){<p>Automatic development applies only to untouched unclaimed teams. Closing development saves missing assigned teams’ credits; practice stays closed until outcomes are saved.</p><button (click)="automaticDevelopment()" [disabled]="busy()">Host: use development policy for untouched unclaimed teams</button><button (click)="finishDevelopment()" [disabled]="busy()">{{development.canClose?'Host: close development':'Host: close development · Save for missing teams'}}</button>}}
     @if(season.nextPreparation;as next){
      @for(team of next.readiness;track team.teamId){@if(!team.finalReady){<button (click)="prepareAbsent(team.teamId,true)" [disabled]="busy()">Host: use disclosed AI preparation for {{teamName(team.teamId)}}</button>}}
-     <button (click)="startNext()" [disabled]="busy()||!next.canStart">Start next weekend</button>
+     <button (click)="startNext()" [disabled]="busy()||!next.canStart">Start weekend</button>
     }
     @if(season.lifecycle==='active-weekend'){<p>The weekend is active. Use player and team settings for event controls.</p>}
     @if(season.lifecycle==='season-complete'){<p>The season is complete. Results and championship history remain available below.</p>}
