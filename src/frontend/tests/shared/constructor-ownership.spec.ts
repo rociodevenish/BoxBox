@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {captures} from '../../playwright.runtime';
 
 async function join(page:Page,invitation:string,name:string){
  await page.goto(invitation);await page.getByLabel('Your name',{exact:true}).fill(name);await page.getByRole('button',{name:'Join as guest',exact:true}).click();
@@ -12,7 +13,17 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
  await page.getByRole('button',{name:'Claim McLaren',exact:true}).click();const campaign=page.url();
  const management=page.getByRole('region',{name:'Campaign management',exact:true});
  await expect(management.getByRole('button',{name:'Begin event preparation',exact:true})).toBeVisible();
- const player=page.getByRole('region',{name:'Your team',exact:true});await expect(player).toContainText('Waiting for the host to begin event preparation.');
+ const player=page.getByRole('region',{name:'Your team',exact:true});await expect(page.getByRole('region',{name:'Your next step',exact:true})).toContainText('Waiting for the host to begin event preparation.');
+ await expect(player.getByRole('article')).toHaveCount(0);await expect(player.getByRole('heading',{name:'McLaren',exact:true})).toBeVisible();
+ await player.getByRole('button',{name:'Revoke McLaren selection',exact:true}).click();await expect(player.getByRole('article')).toHaveCount(11);
+ await player.getByRole('button',{name:'Claim McLaren',exact:true}).click();await expect(player.getByRole('article')).toHaveCount(0);
+ const next=management.getByRole('region',{name:'Campaign next step',exact:true});await expect(next.getByRole('button',{name:'Begin event preparation',exact:true})).toBeVisible();
+ await expect(next.getByRole('img',{name:'Autodromo Nazionale Monza circuit',exact:true})).toBeVisible();await expect(next.getByRole('link',{name:'Player and team settings',exact:true})).toHaveCount(0);
+ await expect(management.getByRole('group',{name:'Campaign settings',exact:true}).getByRole('link',{name:'Player and team settings',exact:true})).toBeVisible();
+ for(const width of [360,1920]){await page.setViewportSize({width,height:width===360?800:1080});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const revoke=await player.getByRole('button',{name:'Revoke McLaren selection',exact:true}).boundingBox(),heading=await player.getByRole('heading',{name:'McLaren',exact:true}).boundingBox();expect(revoke!.x).toBeGreaterThan(heading!.x+heading!.width);expect(revoke!.y).toBeLessThanOrEqual(heading!.y);
+  await player.screenshot({path:captures+'/selected-team-'+width+'.png'});
+ }
  await expect(player.getByRole('button',{name:'Begin event preparation',exact:true})).toHaveCount(0);
  await expect(management.getByRole('button',{name:/^Claim /})).toHaveCount(0);
  await page.getByRole('link',{name:'Player and team settings',exact:true}).click();await expect(page).toHaveURL(/\/shared\/manage\//);await expect(page.getByRole('heading',{name:'Campaign controls',exact:true})).toBeVisible();
@@ -29,13 +40,14 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
   await expect(sam.getByRole('region',{name:'Your team',exact:true})).toBeVisible();await expect(sam.getByRole('region',{name:'Campaign management',exact:true})).toHaveCount(0);
   await expect(sam.getByRole('button',{name:'Begin event preparation',exact:true})).toHaveCount(0);await expect(sam.getByRole('link',{name:'Player and team settings',exact:true})).toHaveCount(0);
   await sam.getByRole('button',{name:'Claim Ferrari',exact:true}).click();
-  await expect(sam.getByRole('article',{name:'Ferrari',exact:true})).toContainText('Sam guest · Guest claim · You');
+  await expect(sam.getByRole('region',{name:'Your team',exact:true}).getByRole('heading',{name:'Ferrari',exact:true})).toBeVisible();
+  await expect(sam.getByRole('button',{name:'Revoke Ferrari selection',exact:true})).toBeVisible();
   await join(taylor,invitation,'Taylor guest');await taylor.getByRole('link',{name:'Constructor selection and campaign',exact:true}).click();
   const ferrari=taylor.getByRole('article',{name:'Ferrari',exact:true});await expect(ferrari).toContainText('Sam guest · Guest claim');await expect(ferrari.getByRole('button',{name:'Claim Ferrari',exact:true})).toHaveCount(0);
   await sam.close();await expect(people.getByText('Sam guest',{exact:true})).toHaveCount(0);await expect(ferrari).toContainText('Sam guest · Guest claim');
-  const returningSam=await samContext.newPage();await returningSam.goto(campaign);await returningSam.getByRole('button',{name:'Relinquish Ferrari',exact:true}).click();
+  const returningSam=await samContext.newPage();await returningSam.goto(campaign);await returningSam.getByRole('button',{name:'Revoke Ferrari selection',exact:true}).click();
   await expect(ferrari).toContainText('Last used by Sam guest');await taylor.getByRole('button',{name:'Claim Ferrari',exact:true}).click();
-  await expect(ferrari).toContainText('Taylor guest · Guest claim · You');await expect(returningSam.getByRole('button',{name:'Relinquish Ferrari',exact:true})).toHaveCount(0);
-  await expect(taylor.getByRole('article',{name:'McLaren',exact:true})).toContainText('Alex owner · Account owner');
+  await expect(taylor.getByRole('region',{name:'Your team',exact:true}).getByRole('heading',{name:'Ferrari',exact:true})).toBeVisible();await expect(returningSam.getByRole('button',{name:'Revoke Ferrari selection',exact:true})).toHaveCount(0);
+  await expect(taylor.getByRole('region',{name:'Your team',exact:true}).getByRole('article')).toHaveCount(0);
  }finally{await samContext.close();await taylorContext.close();}
 });

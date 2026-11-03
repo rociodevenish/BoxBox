@@ -18,6 +18,22 @@ public sealed class LobbyOwnershipTests
  private static HttpClient Client(WebApplicationFactory<Program> server,string token){var client=server.CreateClient();client.DefaultRequestHeaders.Authorization=new("Bearer",token);return client;}
  private static WebApplicationFactory<Program> PersistentServer(string path)=>LobbyTests.Server().WithWebHostBuilder(b=>b.UseSetting("Persistence:Mode","local").UseSetting("Persistence:LocalPath",path));
  [Fact]
+ public async Task Account_owner_can_revoke_their_selection_but_not_another_players_or_a_frozen_selection()
+ {
+  await using var server=Server();using var host=Client(server,await LobbyTests.Identity(false));using var other=Client(server,await LobbyTests.Identity(false));
+  var created=await Post(host,"/api/lobbies",new{preset="open-equal",laps=6,seed=123,mode="Competitive",name="Alex"});var lobby=created.GetProperty("lobby");var id=lobby.GetProperty("sessionId").GetString();var device=created.GetProperty("membership").GetProperty("deviceId").GetString();
+  var joined=await Post(other,"/api/lobbies/join",new{code=lobby.GetProperty("joinCode").GetString(),name="Taylor"});var otherDevice=joined.GetProperty("membership").GetProperty("deviceId").GetString();
+  var claimed=await Post(host,$"/api/lobbies/{id}/claims",new{teamId="team-01",deviceId=device});var revision=claimed.GetProperty("teams")[0].GetProperty("assignmentRevision").GetInt64();
+  Assert.Equal(HttpStatusCode.Forbidden,(await other.PostAsJsonAsync($"/api/lobbies/{id}/claims/release",new{teamId="team-01",deviceId=otherDevice,assignmentRevision=revision})).StatusCode);
+  var released=await Post(host,$"/api/lobbies/{id}/claims/release",new{teamId="team-01",deviceId=device,assignmentRevision=revision});Assert.Equal(JsonValueKind.Null,released.GetProperty("teams")[0].GetProperty("playerId").ValueKind);
+  Assert.Empty((await host.GetFromJsonAsync<JsonElement[]>($"/api/lobbies/{id}/controllers?deviceId={device}"))!);
+  await Post(host,$"/api/lobbies/{id}/claims/release",new{teamId="team-01",deviceId=device,assignmentRevision=revision});
+  claimed=await Post(host,$"/api/lobbies/{id}/claims",new{teamId="team-01",deviceId=device});
+  Assert.Equal(HttpStatusCode.Conflict,(await host.PostAsJsonAsync($"/api/lobbies/{id}/claims/release",new{teamId="team-01",deviceId=device,assignmentRevision=revision})).StatusCode);
+  await Post(host,$"/api/lobbies/{id}/start",new{});revision=claimed.GetProperty("teams")[0].GetProperty("assignmentRevision").GetInt64();
+  Assert.Equal(HttpStatusCode.Conflict,(await host.PostAsJsonAsync($"/api/lobbies/{id}/claims/release",new{teamId="team-01",deviceId=device,assignmentRevision=revision})).StatusCode);
+ }
+ [Fact]
  public async Task Authenticated_preparation_connections_are_present_without_a_lobby_subscription()
  {
   await using var server=Server();var token=await LobbyTests.Identity(false);using var client=Client(server,token);

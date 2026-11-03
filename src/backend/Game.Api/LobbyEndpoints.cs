@@ -31,7 +31,7 @@ public static class LobbyEndpoints
    var state=sessions.ClaimTeam(id,await auth.Verify(Token(request)),input);await Notify(hub,state,app.Logger);return state;
   });
   app.MapPost("/api/lobbies/{id}/claims/release",async(string id,ReleaseClaimInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub,HouseholdSubscriptions subscriptions)=>{
-   var state=sessions.ReleaseGuestClaim(id,await auth.Verify(Token(request)),input);await subscriptions.CloseObsolete(hub.Groups,state);await Notify(hub,state,app.Logger);return state;
+   var state=sessions.ReleaseConstructorClaim(id,await auth.Verify(Token(request)),input);await subscriptions.CloseObsolete(hub.Groups,state);await Notify(hub,state,app.Logger);return state;
   });
   app.MapPost("/api/lobbies/{id}/participants",async(string id,SharedParticipantInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>{
    var state=sessions.AddParticipant(id,await auth.Verify(Token(request)),input);await Notify(hub,state,app.Logger);return state;

@@ -56,11 +56,10 @@ public sealed partial class SessionCoordinator
    lobby.Revision++;lobby.Assignments.Add(input.TeamId,new(member.PlayerId,member.DeviceId,lobby.Input.Mode=="Family"?"Open":"Private",member.IsHost,lobby.Revision));Persist(lobby.Id);return ProjectLobby(lobby);
   }
  }
- public LobbySnapshot ReleaseGuestClaim(string id,AuthIdentity identity,ReleaseClaimInput input)
+ public LobbySnapshot ReleaseConstructorClaim(string id,AuthIdentity identity,ReleaseClaimInput input)
  {
   lock(gate){var lobby=RequireLobby(id);RequireLobbyOpen(lobby);var member=LobbyMembership(id,identity,input?.DeviceId??"");
    if(input is null||!ConstructorCatalogue.Any(team=>team.TeamId==input.TeamId))throw new SessionFault(SessionFailure.InvalidInput,"Choose a constructor.");
-   if(!identity.Guest)throw new SessionFault(SessionFailure.Forbidden,"Only the guest currently claiming this constructor can relinquish it.");
    var key=ReleasedClaimPrefix+input.TeamId;
    if(!lobby.Assignments.TryGetValue(input.TeamId,out var assignment)){
     if(lobby.ModuleState.TryGetValue(key,out var json)&&System.Text.Json.JsonSerializer.Deserialize<ReleasedClaim>(json,BrowserReplay.JsonOptions) is {} prior&&prior.PlayerId==member.PlayerId&&prior.Revision==input.AssignmentRevision)return ProjectLobby(lobby);

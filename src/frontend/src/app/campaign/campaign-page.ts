@@ -29,6 +29,9 @@ export class CampaignPage {
  readonly constructorClaims=signal<ConstructorClaim[]>([]);readonly ownPlayer=signal('');readonly isHost=signal(false);readonly lobbyLifecycle=signal('lobby');readonly lobbyConnection=signal('Connecting');
  private lobbyHub?:HubConnection;private lobbyHubId='';private lobbyRevision=-1;private destroyed=false;
  myConstructor(){return this.constructorClaims().find(team=>team.playerId===this.ownPlayer());}
+ nextEvent(){const season=this.campaign();if(!season)return null;const upcoming=season.lifecycle==='event-result-committed';return season.calendar[season.eventIndex+(upcoming?1:0)]??null;}
+ eventImage(event:Event){return imageUrl(this.calendarView(event).image);}
+ readonly failedEventImage=signal('');
  canClaimConstructor(team:ConstructorClaim){return !this.busy()&&this.lobbyConnection()==='Connected'&&this.lobbyLifecycle()==='lobby'&&!team.playerId&&!this.myConstructor();}
  async relinquishConstructor(team:ConstructorClaim){await this.run(async()=>{this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+this.campaign()!.weekendId+'/claims/release',{teamId:team.teamId,deviceId:this.device,assignmentRevision:team.assignmentRevision}));await this.loadControllers();});}
  async approveConstructor(team:ConstructorClaim){await this.run(async()=>{this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+this.campaign()!.weekendId+'/assignments',{teamId:team.teamId,playerId:team.playerId,deviceId:null,control:team.control}));await this.loadControllers();});}
