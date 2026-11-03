@@ -12,7 +12,7 @@
 
   }
  </header>
- @if(campaign();as season){<nav class="campaign-navigation" aria-label="Campaign navigation"><a [href]="'/campaigns/'+season.campaignId+'#event-overview'">Event overview</a><a [href]="'/campaigns/'+season.campaignId+'#campaign-calendar'">Calendar</a><a [href]="'/campaigns/'+season.campaignId+'#constructor-choices'">My team</a>@if(isHost()){<a [href]="'/shared/manage/'+season.weekendId">Player and team settings</a>}@if(season.results.length){<a [href]="'/campaigns/'+season.campaignId+'#campaign-standings'">Standings and results</a>}</nav>}
+ @if(campaign();as season){<nav class="campaign-navigation" aria-label="Campaign navigation"><a [href]="'/campaigns/'+season.campaignId+'/tv'" target="_blank" rel="noopener">TV display ↗</a><a [href]="'/campaigns/'+season.campaignId+'#event-overview'">Event overview</a><a [href]="'/campaigns/'+season.campaignId+'#campaign-calendar'">Calendar</a><a [href]="'/campaigns/'+season.campaignId+'#constructor-choices'">My team</a>@if(isHost()){<a [href]="'/shared/manage/'+season.weekendId">Player and team settings</a>}@if(season.results.length){<a [href]="'/campaigns/'+season.campaignId+'#campaign-standings'">Standings and results</a>}</nav>}
  @if(error()){<p role="alert">{{error()}}</p>}
  @if(ready()&&!campaign()&&(!user()||user()?.isAnonymous)){<p>Sign in with your permanent account to create a campaign.</p><a href="/login?returnTo=%2Fcampaigns%2Fnew">Sign in</a>}
  @if(user()&&!user()?.isAnonymous&&!campaign()){

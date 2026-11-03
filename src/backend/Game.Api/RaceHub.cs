@@ -3,6 +3,11 @@ using Microsoft.AspNetCore.SignalR;
 namespace Game.Api;
 public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,HouseholdSubscriptions subscriptions,LobbyPresence presence) : Hub
 {
+    public async Task<LobbySnapshot> SubscribeLobbyDisplay(string id)
+    {
+        try { _=sessions.LobbyPublic(id);await Groups.AddToGroupAsync(Context.ConnectionId,"lobby:"+id);return sessions.LobbyPublic(id); }
+        catch(SessionFault fault){throw new HubException(fault.Message);}
+    }
     public async Task<QualifyingPublicSnapshot> SubscribeQualifying(string id)
     {
         try{_=sessions.QualifyingPublic(id);await Groups.AddToGroupAsync(Context.ConnectionId,"qualifying:"+id);return sessions.QualifyingPublic(id);}

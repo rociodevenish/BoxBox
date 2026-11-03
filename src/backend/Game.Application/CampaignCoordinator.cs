@@ -87,6 +87,18 @@ public sealed partial class CampaignCoordinator(SessionCoordinator weekends,ICam
     }
     private JoinedLobby EnsureWeekend(CampaignRecord record,AuthIdentity identity)=>weekends.EnsureCampaignLobby(record.Calendar[record.EventIndex].SessionId,identity,
         new("open-equal",record.Input.Laps,record.Input.Seed,record.Input.Mode,record.Input.Name),EventPresets(record,record.Calendar[record.EventIndex].EventId),record.EventConditions[record.Calendar[record.EventIndex].EventId],record.Lifecycle=="acquiring",record.ConstructionRequired&&record.Construction is null||record.Lifecycle=="constructing");
+    public CampaignDisplaySnapshot Display(string id)
+    {
+        lock(gate)
+        {
+            // Spectating reads saved public progress; it never returns a membership or commits a result.
+            var snapshot=Project(Require(id).Record);
+            return new(snapshot.CampaignId,snapshot.CampaignName??"Campaign",snapshot.Revision,snapshot.Lifecycle,
+                snapshot.Calendar,snapshot.Teams,snapshot.EventIndex,snapshot.WeekendId,snapshot.Readiness,
+                snapshot.NextPreparation,snapshot.ConstructionReadiness,snapshot.Development,
+                snapshot.Acquisition?.AllRostersReady??true,snapshot.Standings);
+        }
+    }
     private CampaignSnapshot Project(CampaignRecord record)
     {
         var current=record.Calendar[record.EventIndex];var lobby=weekends.LobbyPublic(current.SessionId);

@@ -1,3 +1,4 @@
+import {CampaignTv} from './campaign/campaign-tv';
 import {PlayerHome} from './home/player-home';
 import {AccountPage} from './account/account-page';
 import {CampaignPage} from './campaign/campaign-page';
@@ -15,7 +16,7 @@ import { DriverCard } from "./ui/driver-card";
 import { max, lewis, unknown } from "./gallery/driver-fixtures";
 @Component({
   selector: "app-root",
-  imports: [AccountPage,PlayerHome,CampaignPage,QualifyingPage,PreparationPage, DriverCard, TimingTower, ControllerGallery, ResultsGallery, RacePage, SharedLobby,OpenDisplay],
+  imports: [CampaignTv,AccountPage,PlayerHome,CampaignPage,QualifyingPage,PreparationPage, DriverCard, TimingTower, ControllerGallery, ResultsGallery, RacePage, SharedLobby,OpenDisplay],
   templateUrl: "./app.html",
   styleUrl: "./app.css",
 })
@@ -31,6 +32,7 @@ export class App {
   }
   readonly accountView=location.pathname==='/login'||location.pathname==='/shared/create';
   readonly galleryView=location.pathname==='/dev/gallery'||(location.pathname==='/'&&['public','controller','results'].includes(new URLSearchParams(location.search).get('view')??''));
+  readonly campaignTvView=/^\/campaigns\/[^/]+\/tv$/.test(location.pathname);
   readonly campaignView=location.pathname.startsWith('/campaigns');
   readonly qualifyingView=location.pathname.startsWith('/qualifying/');
   readonly preparationView=location.pathname.startsWith('/preparation/');

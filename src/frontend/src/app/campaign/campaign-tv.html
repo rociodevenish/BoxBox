@@ -1,0 +1,28 @@
+<main>
+ <app-user-navigation [connection]="connection()" />
+ @if(error()){<p role="alert">{{error()}}</p>}
+ @if(campaign();as season){
+ <header class="event-hero">
+  <div><p class="eyebrow">Campaign TV · Public display</p><h1>{{season.campaignName}}</h1>@if(event();as current){<h2>{{current.eventName||current.trackName}}</h2><p>Event {{current.order}} of {{season.calendar.length}} · {{current.trackName}}</p>}<p class="stage-label" role="status">{{stage()}}</p></div>
+  @if(event();as current){@if(image(current);as url){<img [src]="url" [alt]="current.trackName+' circuit'" (error)="$any($event.target).hidden=true" />}}
+ </header>
+ <nav class="display-links" aria-label="TV navigation"><a [href]="'/campaigns/'+id">Campaign overview</a>@if(lobby()?.lifecycle==='preparing'){<a [href]="'/preparation/'+(season.nextPreparation?.sessionId??season.weekendId)">Circuit and preparation display</a>}@if(lobby()?.lifecycle==='qualifying'){<a [href]="'/qualifying/'+(season.nextPreparation?.sessionId??season.weekendId)">Full qualifying display</a>}@if(race()){<a [href]="'/race/display/'+season.weekendId">Full race display</a>}</nav>
+ <section class="season-strip" aria-label="Season calendar">
+  @for(round of season.calendar;track round.eventId){<article [class.current]="round.eventId===event()?.eventId" [attr.aria-current]="round.eventId===event()?.eventId?'true':null">@if(image(round);as url){<img [src]="url" alt="" (error)="$any($event.target).hidden=true" />}<span>Event {{round.order}}</span><strong>{{round.trackName}}</strong></article>}
+ </section>
+ <ol class="event-stages" aria-label="Event stages">@for(step of stages();track step){<li [class.active]="step===stage()" [attr.aria-current]="step===stage()?'step':null">{{step}}</li>}</ol>
+ <div class="event-content" [class.with-timing]="!!race()||!!qualifying()?.result">
+ <section class="status-panel" aria-label="Team status"><div class="section-heading"><h2>Status</h2><span>{{players().length}} connected {{players().length===1?'player':'players'}}</span></div>
+  <div class="team-list">@for(team of season.teams;track team.teamId){<article class="team-row" [attr.aria-label]="team.constructorName+' status'">
+   <div><h3>{{team.constructorName}}</h3><p class="player">@if(claim(team.teamId);as owner){<span class="light" [class.online]="!!owner.playerId&&online(owner.playerId)" [class.offline]="!!owner.playerId&&!online(owner.playerId)&&connection()==='Connected'" role="img" [attr.aria-label]="!owner.playerId?'No player assigned':online(owner.playerId)?'Connected':connection()==='Connected'?'Offline':'Connection unknown'"></span>{{owner.claimantName||'No Player Assigned'}} }@else{No Player Assigned}</p></div>
+   <p class="team-stage" [class.ready]="tone(team.teamId)==='ready'" [class.progress]="tone(team.teamId)==='progress'">{{status(team.teamId)}}</p>
+   <div class="roster">@if(season.rostersReady){@for(driver of team.drivers;track driver.personId){<p><img [src]="portrait(driver.personId)" alt="" (error)="$any($event.target).hidden=true" />{{driver.name}}</p>}}@else{<p>Roster selection in progress</p>}</div>
+  </article>}</div>
+  @if(unassigned().length){<div class="unassigned"><h3>Unassigned players</h3>@for(player of unassigned();track player.playerId){<span>{{player.name}}</span>}</div>}
+ </section>
+ @if(race();as current){<section class="timing" aria-label="Live race timing"><div class="section-heading"><h2>{{current.lifecycle==='finished'?'Race results':'Live race'}}</h2><span>Lap {{current.leaderLap}} / {{current.totalLaps}}</span></div>@if(current.paused){<p class="notice">Race paused</p>}@if(current.safetyCar){<p class="notice">Safety car</p>}<app-timing-tower [classification]="classification()" /></section>}
+ @else if(qualifying()?.result;as result){<section class="timing" aria-label="Qualifying results"><h2>{{qualifying()?.session}} results</h2><ol class="qualifying-results">@for(row of result.ranking;track row.entryId){<li><b>{{row.position}}</b><span>{{driverName(row.entryId)}}</span><strong>{{time(row.timeMilliseconds)}}</strong></li>}</ol></section>}
+ </div>
+ @if(season.standings?.constructors?.length){<section class="championship" aria-label="Championship standings"><h2>Constructors’ championship</h2><div>@for(team of season.standings!.constructors;track team.id){<p><b>{{team.position}}</b> {{teamName(team.id)}} <strong>{{team.points}} pts</strong></p>}</div></section>}
+ }@else if(!error()){<p role="status">Loading campaign TV…</p>}
+</main>
