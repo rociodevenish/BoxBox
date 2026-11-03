@@ -69,8 +69,9 @@ test('returning host finishes two events and preserves final champions and histo
  await assertCompleted();
  const preserved=await page.locator('section[id^="report-"]').allTextContents();
  const championText=await page.getByRole('region',{name:'Season champions'}).innerText();
- await page.getByRole('button',{name:'Refresh campaign',exact:true}).click();
- await assertCompleted();
+ await expect(page.getByRole('button',{name:'Refresh campaign',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('region',{name:'Campaign management',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('region',{name:'Your team',exact:true})).toHaveCount(0);
  await page.reload();
  await assertCompleted();
  expect(await page.locator('section[id^="report-"]').allTextContents()).toEqual(preserved);

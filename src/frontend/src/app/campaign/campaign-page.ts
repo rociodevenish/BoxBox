@@ -190,7 +190,7 @@ export class CampaignPage {
   history.replaceState(null,'','/campaigns/'+joined.campaign.campaignId);this.campaign.set(joined.campaign);await this.loadControllers();
  });}
  async claim(teamId:string){await this.run(async()=>{this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+this.campaign()!.weekendId+'/claims',{teamId,deviceId:this.device}));await this.loadControllers();});}
- private async loadControllers(){const season=this.campaign();if(!season)return;this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+season.weekendId));await this.reloadOwnedTeams();await this.connectCampaignLobby();}
+ private async loadControllers(){const season=this.campaign();if(!season)return;if(season.lifecycle==='season-complete'){this.clearPreparationReview();this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();this.controlledTeams.set([]);void this.lobbyHub?.stop();return;}this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+season.weekendId));await this.reloadOwnedTeams();await this.connectCampaignLobby();}
  async openPersonnel(teamId:string){this.closeDevelopment();const generation=++this.personnelGeneration;this.personnel.set(null);await this.run(async()=>{const own=await this.request<AcquisitionTeam>('/api/campaigns/'+this.campaign()!.campaignId+'/acquisition/teams/'+teamId+'?deviceId='+encodeURIComponent(this.device));if(generation===this.personnelGeneration)this.personnel.set(own);});}
  closePersonnel(){this.personnelGeneration++;this.personnel.set(null);}
  carAttributes(car:Record<string,number>){return Object.entries(car);}
