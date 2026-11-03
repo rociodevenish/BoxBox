@@ -37,7 +37,10 @@ public sealed class PracticeSessionsTests
    Assert.Equal(ack,await(await recovered.PostAsJsonAsync(practiceUri,contenders[winner])).Content.ReadAsStringAsync());Assert.Equal(HttpStatusCode.Conflict,(await recovered.PostAsJsonAsync(practiceUri,Command(state))).StatusCode);
    await Post(recovered,uri.Replace("?","/confirm?"),Command(state));state=await recovered.GetFromJsonAsync<JsonElement>(uri);await Post(recovered,uri.Replace("?","/reopen?"),Command(state));state=await recovered.GetFromJsonAsync<JsonElement>(uri);
    Assert.Equal(3,state.GetProperty("assessments").GetArrayLength());Assert.Equal(HttpStatusCode.Conflict,(await recovered.PostAsJsonAsync(practiceUri,Command(state))).StatusCode);
-   Assert.DoesNotContain("assessment",await recovered.GetStringAsync($"/api/lobbies/{id}/preparation"),StringComparison.OrdinalIgnoreCase);
+   var progress=await recovered.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/preparation");
+   Assert.Equal(3,progress.GetProperty("readiness").EnumerateArray().Single(team=>team.GetProperty("teamId").GetString()=="team-01").GetProperty("practiceSessions").GetInt32());
+   Assert.DoesNotContain("assessment",progress.GetRawText(),StringComparison.OrdinalIgnoreCase);
+   Assert.DoesNotContain("setup",progress.GetRawText(),StringComparison.OrdinalIgnoreCase);
   }finally{if(Directory.Exists(directory))Directory.Delete(directory,true);}
  }
  [Fact]
