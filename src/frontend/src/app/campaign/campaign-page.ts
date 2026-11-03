@@ -12,6 +12,7 @@ interface EconomyTeam {personnelNames:Record<string,string>;teamId:string;balanc
 interface Team {teamId:string;constructorName:string;drivers:{personId:string;name:string;slug:string}[]}
 interface Standing {id:string;position:number;points:number}
 interface PreparationReadiness {sessionId:string;revision:number;lifecycle:string;readiness:Campaign['readiness']}
+interface PreparationReview {sessionId:string;teamId:string;lifecycle:string;assessment:{packageName?:string;drivers:{driverId:string;name:string;fit:string;confidence:string}[]}|null;assessments?:unknown[]}
 interface Result {eventId:string;result:{hash:string;classification:{personId:string;position:number;status:string;laps:number;eligible:boolean}[]};awards:{personId:string;points:number}[]}
 interface PersonnelCard {presentation?:PersonnelPresentation;id:string;name:string;role:string;price:number;effectLabel:string;attributes:Record<string,number>|null;driver?:FrozenDriver}
 interface AcquisitionTeam {advice:{version:string;personId:string;reason:string}|null;teamId:string;revision:number;balance:number;startingCredit:number;minimumCarReserve:number;slot:string|null;activeTeamId:string|null;poolVersion:string;priceVersion:string;offers:PersonnelCard[];hires:{slot:string;personId:string}[];ledger:{commandId:string;credits:number;reason:string;personId:string|null}[];requiredSlots:string[];roster:PersonnelCard[];scoutTokens:number;scoutUnavailable:string|null;cursor:number;totalPicks:number;drawCount:number;completionReserve:number;remainingSlots:string[];rosterReady:boolean;hireOptions:{personId:string;canHire:boolean;reserveAfterHire:number;unavailable:string|null}[];reserveVersion:string;constructionMapping:{version:string;sourceVersion:string;minimumBudgetUnits:number;creditsPerBudgetUnit:number}}
@@ -30,6 +31,24 @@ export class CampaignPage {
  readonly constructorClaims=signal<ConstructorClaim[]>([]);readonly ownPlayer=signal('');readonly isHost=signal(false);readonly lobbyLifecycle=signal('lobby');readonly lobbyConnection=signal('Connecting');
  private lobbyHub?:HubConnection;private lobbyHubId='';private lobbyRevision=-1;private destroyed=false;
  private preparationRevisions=new Map<string,number>();
+ readonly previousPreparation=signal<PreparationReview|null>(null);
+ private preparationReviewRead=0;
+ private authUnsubscribe?:()=>void;
+ practiceSessionCount(review:PreparationReview){return review.assessments?.length??(review.assessment?1:0);}
+ private clearPreparationReview(){this.preparationReviewRead++;this.previousPreparation.set(null);}
+ private async loadPreparationReview(){
+  const read=++this.preparationReviewRead,season=this.campaign(),uid=this.user()?.uid,teamId=this.myConstructor()?.teamId;
+  if(this.destroyed||!season||!uid||!teamId||!this.controlledTeams().includes(teamId)||document.hidden){this.previousPreparation.set(null);return;}
+  const next=season.nextPreparation,nextDevice=next?localStorage.getItem('household-device:'+uid+':'+next.sessionId):null;
+  const upcoming=next&&nextDevice&&next.readiness.some(team=>team.teamId===teamId);
+  const sessionId=upcoming?next.sessionId:season.weekendId,device=upcoming?nextDevice:localStorage.getItem('household-device:'+uid+':'+sessionId)??this.device;
+  if(!upcoming&&!season.readiness.some(team=>team.teamId===teamId)){this.previousPreparation.set(null);return;}
+  try{
+   const review=await this.request<PreparationReview>('/api/lobbies/'+sessionId+'/preparation/teams/'+teamId+'?deviceId='+encodeURIComponent(device));
+   if(read!==this.preparationReviewRead||this.destroyed||this.user()?.uid!==uid||!this.controlledTeams().includes(teamId))return;
+   this.previousPreparation.set(review.assessment||['final-ready','locked'].includes(review.lifecycle)?review:null);
+  }catch{if(read===this.preparationReviewRead)this.previousPreparation.set(null);}
+ }
  myConstructor(){return this.constructorClaims().find(team=>team.playerId===this.ownPlayer());}
  nextEvent(){const season=this.campaign();if(!season)return null;const upcoming=season.lifecycle==='event-result-committed';return season.calendar[season.eventIndex+(upcoming?1:0)]??null;}
  eventImage(event:Event){return imageUrl(this.calendarView(event).image);}
@@ -42,6 +61,7 @@ export class CampaignPage {
   const ready=snapshot.lifecycle==='preparing'&&snapshot.readiness.length>0&&snapshot.readiness.every(team=>team.finalReady);
   if(season.lifecycle==='event-preparation'&&snapshot.sessionId===season.weekendId)this.campaign.set({...season,readiness:snapshot.readiness,canStart:ready});
   else if(season.nextPreparation?.sessionId===snapshot.sessionId)this.campaign.set({...season,nextPreparation:{...season.nextPreparation,readiness:snapshot.readiness,canStart:ready&&season.development?.status!=='open'}});
+  void this.loadPreparationReview();
  }
  private async watchPreparation(hub:HubConnection){
   const season=this.campaign(),id=season?.nextPreparation?.sessionId??(season?.lifecycle==='event-preparation'?season.weekendId:null);
@@ -62,8 +82,8 @@ export class CampaignPage {
   hub.onreconnecting(()=>this.lobbyConnection.set('Reconnecting'));hub.onreconnected(()=>{void rejoin().catch(()=>this.lobbyConnection.set('Unavailable'));});hub.onclose(()=>{this.lobbyHubId='';this.lobbyConnection.set('Disconnected');});
   try{await hub.start();await rejoin();}catch{this.lobbyHubId='';this.lobbyConnection.set('Unavailable');}
  }
- private async reloadOwnedTeams(){const season=this.campaign();if(!season||this.destroyed)return;const teams=await this.request<{teamId:string}[]>('/api/lobbies/'+season.weekendId+'/controllers?deviceId='+encodeURIComponent(this.device));if(this.campaign()?.weekendId===season.weekendId){const ids=teams.map(team=>team.teamId);if(this.controlledTeams().some(id=>!ids.includes(id))){this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();}this.controlledTeams.set(ids);}}
- ngOnDestroy(){this.destroyed=true;void this.lobbyHub?.stop();}
+ private async reloadOwnedTeams(){const season=this.campaign();if(!season||this.destroyed)return;const teams=await this.request<{teamId:string}[]>('/api/lobbies/'+season.weekendId+'/controllers?deviceId='+encodeURIComponent(this.device));if(this.campaign()?.weekendId===season.weekendId){const ids=teams.map(team=>team.teamId);if(this.controlledTeams().some(id=>!ids.includes(id))){this.clearPreparationReview();this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();}this.controlledTeams.set(ids);await this.loadPreparationReview();}}
+ ngOnDestroy(){this.destroyed=true;this.authUnsubscribe?.();this.clearPreparationReview();void this.lobbyHub?.stop();}
  readonly creating=location.pathname==='/campaigns/new';
  readonly draftMode=signal('Competitive');readonly draftPersonnel=signal('preset');readonly draftContent=signal('');
  readonly customCampaignName=signal<string|null>(null);
@@ -128,11 +148,11 @@ export class CampaignPage {
  readonly personnel=signal<AcquisitionTeam|null>(null);readonly controlledTeams=signal<string[]>([]);
  readonly campaign=signal<Campaign|null>(null);readonly user=signal<User|null>(null);readonly error=signal('');readonly busy=signal(false);readonly ready=signal(false);
  private device='';private personnelGeneration=0;private creation=localStorage.getItem('campaign-create-command')??crypto.randomUUID();private start=crypto.randomUUID();
- constructor(){document.addEventListener('visibilitychange',()=>{if(document.hidden){this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();}});void this.run(async()=>{
+ constructor(){document.addEventListener('visibilitychange',()=>{if(document.hidden){this.clearPreparationReview();this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();}else{void this.loadPreparationReview();}});void this.run(async()=>{
   const config=await this.request<{projectId:string;apiKey:string;emulatorUrl:string|null}>('/api/auth/config');
   const {initializeApp}=await import('firebase/app');const sdk=await import('firebase/auth');const auth=sdk.getAuth(initializeApp({projectId:config.projectId,apiKey:config.apiKey}));
   if(config.emulatorUrl)sdk.connectAuthEmulator(auth,config.emulatorUrl,{disableWarnings:true});
-  await new Promise<void>(resolve=>{const off=sdk.onAuthStateChanged(auth,user=>{this.user.set(user);off();resolve();});});this.ready.set(true);
+  await new Promise<void>(resolve=>{this.authUnsubscribe=sdk.onAuthStateChanged(auth,user=>{if(this.user()?.uid!==user?.uid){this.clearPreparationReview();this.controlledTeams.set([]);this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();void this.lobbyHub?.stop();}this.user.set(user);resolve();});});this.ready.set(true);
   const id=location.pathname.split('/')[2];if(id&&id!=='new'&&this.user()){
    const weekend=localStorage.getItem('campaign-weekend:'+id);this.device=weekend?localStorage.getItem('household-device:'+this.user()!.uid+':'+weekend)??'':'';
    const joined=await this.request<Joined['weekend']>('/api/campaigns/'+id+'/return',{deviceId:this.device||null});this.remember(id,joined);
@@ -189,7 +209,7 @@ export class CampaignPage {
  async prepareAbsent(teamId:string,nextEvent=false){await this.change('/absent/prepare',{teamId,nextEvent});}
  async openNext(){await this.run(async()=>{const id=this.campaign()!.campaignId;const joined=await this.request<Joined['weekend']>('/api/campaigns/'+id+'/return',{nextEvent:true});this.remember(id,joined,false);location.href='/shared/manage/'+joined.lobby.sessionId;});}
  async startNext(){await this.change('/next/start',{commandId:this.start});const season=this.campaign();if(season){const device=localStorage.getItem('household-device:'+this.user()!.uid+':'+season.weekendId);if(device){this.device=device;localStorage.setItem('campaign-weekend:'+season.campaignId,season.weekendId);}}}
- private async change(path:string,input:unknown){await this.run(async()=>{this.campaign.set(await this.request<Campaign>('/api/campaigns/'+this.campaign()!.campaignId+path,input));if(this.lobbyHub)await this.watchPreparation(this.lobbyHub);});}
+ private async change(path:string,input:unknown){await this.run(async()=>{this.campaign.set(await this.request<Campaign>('/api/campaigns/'+this.campaign()!.campaignId+path,input));await this.loadPreparationReview();if(this.lobbyHub)await this.watchPreparation(this.lobbyHub);});}
  async openConstruction(teamId:string){this.closeDevelopment();this.closePersonnel();const generation=++this.constructionGeneration;this.construction.set(null);await this.run(async()=>{const own=await this.request<ConstructionTeam>('/api/campaigns/'+this.campaign()!.campaignId+'/construction/teams/'+teamId+'?deviceId='+encodeURIComponent(this.device));if(generation===this.constructionGeneration){this.construction.set(own);this.constructionSelections.set(own.draft.optionIds);}});}
  closeConstruction(){this.constructionGeneration++;this.construction.set(null);this.constructionSelections.set([]);}
  constructionOption(index:number){const own=this.construction();return own?.catalogue.categories[index].options.find(o=>o.id===this.constructionSelections()[index]);}

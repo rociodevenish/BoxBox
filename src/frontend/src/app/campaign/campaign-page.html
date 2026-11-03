@@ -39,6 +39,13 @@
      @else{<p>Available</p>@if(team.lastUsedBy){<p>Last used by {{team.lastUsedBy}}</p>}<button [disabled]="!canClaimConstructor(team)" (click)="claim(team.teamId)">Claim {{team.constructorName}}</button>}
     </article>}</div>
    }
+  @if(previousPreparation();as previous){<div class="player-previous-step" role="region" aria-label="Your previous step"><h3>Previous</h3>
+   <p><strong>Weekend preparation</strong> · {{previous.lifecycle==='locked'?'Locked for qualifying':previous.lifecycle==='final-ready'?'Complete':'In progress'}}</p>
+   @if(practiceSessionCount(previous)){<p>{{practiceSessionCount(previous)}} practice {{practiceSessionCount(previous)===1?'session':'sessions'}} · {{previous.assessment?.packageName}}</p>@for(driver of previous.assessment?.drivers??[];track driver.driverId){<p class="practice-summary">{{driver.name}} · {{driver.fit}} · {{driver.confidence}} confidence</p>}}
+   @else{<p>No practice sessions run.</p>}
+   <a [href]="'/preparation/'+previous.sessionId+'?team='+previous.teamId">{{practiceSessionCount(previous)?'View practice and preparation details':'View preparation details'}}</a>
+   @if(previous.lifecycle==='final-ready'){<p class="previous-hint">You can reopen preparation from the details until qualifying starts.</p>}
+  </div>}
   <div class="next-step player-next-step" role="region" aria-label="Your next step"><h3>Next</h3>
    @if(season.lifecycle==='created'){<p role="status">{{myConstructor()?'Waiting for the host to begin event preparation.':'Choose your constructor above to join the campaign.'}}</p>}
    @if(season.lifecycle==='acquiring'){@for(teamId of controlledTeams();track teamId){<button (click)="openPersonnel(teamId)" [disabled]="busy()">Open personnel for {{teamName(teamId)}}</button>}}
