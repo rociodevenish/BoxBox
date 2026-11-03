@@ -1,3 +1,4 @@
+import {UserNavigation} from '../ui/user-navigation';
 import {apiUrl} from '../api-url';
 import type {ConstructorClaim} from './constructor-claim';
 import {AssistanceSettings} from '../assistance/assistance-settings';
@@ -13,7 +14,7 @@ interface Lobby {campaignId?:string|null;sessionId:string;joinCode:string;joinUr
 interface Membership {playerId:string;deviceId:string;isHost:boolean}
 interface Joined {lobby:Lobby;membership:Membership}
 class LobbyFailure extends Error {constructor(readonly status:number,message:string){super(message);}}
-@Component({selector:'app-shared-lobby',imports:[AssistanceSettings],templateUrl:'./shared-lobby.html',styleUrl:'./shared-lobby.css'})
+@Component({selector:'app-shared-lobby',imports:[UserNavigation,AssistanceSettings],templateUrl:'./shared-lobby.html',styleUrl:'./shared-lobby.css'})
 export class SharedLobby {
  readonly management=location.pathname.startsWith('/shared/manage/');
  readonly connectedPlayers=signal<Player[]>([]);private presenceRevision=-1;

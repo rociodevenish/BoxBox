@@ -1,3 +1,4 @@
+import {UserNavigation} from '../ui/user-navigation';
 import {ContentCard} from '../ui/content-card';
 import {ContentCardViewModel,PersonnelPresentation,FrozenDriver,CardImage,personnelCard,imageUrl,attributeLabel,legacyCircuitImage} from '../ui/content-card.model';
 import portraits from '../../../public/portraits/manifest.json';
@@ -28,7 +29,7 @@ interface ConstructionOption {id:string;name:string;cost:number;summary:string;m
 interface ConstructionRecommendation {version:string;optionIds:string[];cost:number;remainingCredits:number;explanation:string;affordableAlternatives:number}
 interface ConstructionTeam {recommendation?:ConstructionRecommendation|null;confirmed:{id:string;cost:number;finalRevision:number;commandId:string}|null;teamId:string;catalogue:{version:string;sourceVersion:string;mappingVersion:string;categories:{id:string;label:string;options:ConstructionOption[]}[]};draft:{revision:number;optionIds:string[]};preview:{cost:number;balance:number;remainingCredits:number;affordable:boolean;ratings:Record<string,number>;groups:Record<string,number>;driverFits:{driverId:string;name:string;compatibility:number;description:string}[];tracks:{trackId:string;name:string;strengths:string[];compromises:string[];demandSummary:string}[];explanation:string}}
 interface Joined {campaign:Campaign;weekend:{lobby:ConstructorLobby;membership:{deviceId:string;playerId:string;isHost:boolean}}}
-@Component({selector:'app-campaign-page',imports:[ContentCard],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
+@Component({selector:'app-campaign-page',imports:[UserNavigation,ContentCard],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
 export class CampaignPage {
  readonly constructorClaims=signal<ConstructorClaim[]>([]);readonly ownPlayer=signal('');readonly isHost=signal(false);readonly lobbyLifecycle=signal('lobby');readonly lobbyConnection=signal('Connecting');
  readonly qualifyingProgress=signal<QualifyingProgress|null>(null);readonly raceProgress=signal<RaceProgress|null>(null);

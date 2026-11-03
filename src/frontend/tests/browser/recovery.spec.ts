@@ -57,7 +57,7 @@ test('automatic reconnect rejoins authorized groups and older duplicated wire up
     await expect(page.getByRole('button', { name: 'Approve Plan' })).toBeEnabled();
     disconnect();
     await expect.poll(() => connections).toBe(2);
-    await expect(page.getByText('Connection: connected', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Connection status',{exact:true})).toHaveText('Connected');
     await expect(page.getByRole('button', { name: 'Approve Plan' })).toBeEnabled();
     await page.getByRole('region',{name:'Car 1 — Driver 1'}).getByRole('button',{name:'Push',exact:true}).click();
     await page.getByRole('button', { name: 'Approve Plan' }).click();
@@ -71,7 +71,7 @@ test('automatic reconnect rejoins authorized groups and older duplicated wire up
     await expect(page.getByText('Decisions for the next 1 lap',{exact:true})).toBeVisible();
     disconnect();
     await expect.poll(() => connections).toBe(3);
-    await expect(page.getByText('Connection: connected', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Connection status',{exact:true})).toHaveText('Connected');
     await expect(page.getByRole('region',{name:'Car 1 — Driver 1'}).getByRole('button',{name:'Standard',exact:true})).toHaveAttribute('aria-pressed','true');
     await expect(page.getByRole('button', { name: 'Approve Plan' })).toBeEnabled();
 });

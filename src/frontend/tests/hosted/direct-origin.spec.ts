@@ -7,9 +7,9 @@ test('public runtime origin sends real REST and SignalR directly across origins 
  page.on('websocket',socket=>sockets.push(socket.url()));
  await page.goto('/race/new');await page.getByRole('button',{name:'Create race',exact:true}).click();
  await page.getByRole('link',{name:'Open public display',exact:true}).click();
- await expect(page.getByText('Connection: connected',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('Connection status',{exact:true})).toHaveText('Connected');
  await expect(page.locator('app-timing-tower tbody tr')).toHaveCount(22);
- await page.reload();await expect(page.getByText('Connection: connected',{exact:true})).toBeVisible();
+ await page.reload();await expect(page.getByLabel('Connection status',{exact:true})).toHaveText('Connected');
  expect(requests.some(url=>url===api+'/api/sessions')).toBeTruthy();
  expect(requests.every(url=>url.startsWith(api+'/'))).toBeTruthy();
  expect(sockets.some(url=>url.startsWith(api.replace('http:','ws:')+'/hubs/race'))).toBeTruthy();

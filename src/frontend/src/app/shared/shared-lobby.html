@@ -1,13 +1,13 @@
-<main><div class="app-back-nav">@if(campaignId){<a class="app-back-link" [href]="'/campaigns/'+campaignId">← Campaign</a>}@else{<a class="app-back-link" href="/" aria-label="Back to home"><span aria-hidden="true">← </span>Back to home</a>}</div>
+<main><app-user-navigation [user]="user()" [connection]="id?connection():''" /><div class="app-back-nav">@if(campaignId){<a class="app-back-link" [href]="'/campaigns/'+campaignId">← Campaign</a>}@else{<a class="app-back-link" href="/" aria-label="Back to home"><span aria-hidden="true">← </span>Back to home</a>}</div>
 @if(error()){<p role="alert">{{error()}}</p>}
 @if(lobby();as state){
  @if(state.campaignId&&!management){
-  <header><p class="eyebrow">Campaign</p><h1>Campaign lobby</h1><p role="status">{{connection()}}</p></header>
+  <header><p class="eyebrow">Campaign</p><h1>Campaign lobby</h1></header>
   <section aria-label="Connected players"><h2>Connected players</h2>@if(connection()!=='Connected'){<p>Reconnecting to the lobby…</p>}@else if(connectedPlayers().length){<ul>@for(player of connectedPlayers();track player.playerId){<li>{{player.name}}{{player.playerId===membership()?.playerId?' · You':''}}</li>}</ul>}@else{<p>No players are connected.</p>}</section>
   <section aria-label="Invite players"><h2>Invite players</h2><p>Join code <strong>{{state.joinCode}}</strong></p><a [href]="state.joinUrl">Join link</a>@if(qr()){<img [src]="qr()" width="200" height="200" alt="QR code for public join link" />}</section>
   <a [href]="'/campaigns/'+state.campaignId">Constructor selection and campaign</a>
  }@else{
- <header><p class="eyebrow">{{state.campaignId?'Campaign':'Household'}} · {{state.mode}}</p><h1>{{management?'Campaign controls':'Household lobby'}}</h1><p role="status">{{connection()}}</p></header>
+ <header><p class="eyebrow">{{state.campaignId?'Campaign':'Household'}} · {{state.mode}}</p><h1>{{management?'Campaign controls':'Household lobby'}}</h1></header>
  <section class="join-panel" aria-label="Joining this household"><div><h2>Invite your household</h2><p>Join code <strong>{{state.joinCode}}</strong></p><a [href]="state.joinUrl">Join link</a><p>The code and QR locate this lobby. Players must sign in and claim a team; neither grants controller or host access.</p></div>@if(qr()){<img [src]="qr()" width="200" height="200" alt="QR code for public join link" />}</section>
  @if(state.timingPolicy;as timing){<section aria-label="Decision timing policy"><h2>Decision timing</h2><p>{{timing.effectiveSeconds}} seconds per window: {{timing.decisionSeconds}} seconds plus {{timing.handoffSeconds}} seconds for each additional team sharing a device ({{timing.additionalSharedTeams}}).</p><p>{{timing.timeoutPolicy}}</p></section>}
  <p class="privacy">{{state.mode==='Competitive'?'Private team decisions.':state.mode==='Family'?'Designated open teams share legitimate team information on the household display.':'Each team has its own private, shared-tablet or open arrangement.'}}</p>

@@ -30,7 +30,7 @@ test('Three qualifying sessions preserve locks, eligible teammate choices, and t
    const snapshot=await(await page.request.get('/api/lobbies/'+id+'/qualifying')).json();
    if(snapshot.result)break;
    await page.goto('/qualifying/'+id+'?team='+teamId);
-   await expect(page.getByRole('status')).toContainText('Connected');
+   await expect(page.getByLabel('Connection status',{exact:true})).toHaveText('Connected');
    const remaining=page.locator('.driver');const count=await remaining.count();
    if(count){for(let i=0;i<count;i++)await remaining.nth(i).getByRole('radio',{name:i===0?/^Push/:/^Safe/}).check();await page.getByRole('button',{name:'Lock team choices',exact:true}).click();}
   }

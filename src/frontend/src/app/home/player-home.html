@@ -1,14 +1,4 @@
-@if(user();as account){
- <div class="account-bar">
-  <button class="user-button" type="button" popovertarget="home-account-menu" aria-label="User menu" aria-haspopup="true">
-   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></svg>
-  </button>
-  <div id="home-account-menu" class="account-dropdown" popover>
-   <p class="account-label">Signed in as</p><p class="account-identity">{{account.email}}</p>
-   <button type="button" (click)="signOut()">Sign out</button>
-  </div>
- </div>
-}
+<app-user-navigation [user]="user()" />
 <main>
  <header><p class="eyebrow">Box Box · Strategy racing</p><h1>Your team. Both drivers. Every decision.</h1><p class="intro">Manage a constructor and both drivers. Prepare for each event, then choose your strategy together at Race Phase boundaries.</p></header>
   <section aria-label="Start playing">

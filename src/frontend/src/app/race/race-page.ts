@@ -1,3 +1,4 @@
+import {UserNavigation} from '../ui/user-navigation';
 import {apiUrl} from '../api-url';
 import { Component, effect, signal } from '@angular/core';
 import {raceDriverCard} from './race-driver-card';
@@ -9,7 +10,7 @@ import { PrivateControllerViewModel, ControllerState, TeamPlan } from '../ui/con
 import { RaceEvent } from '../ui/results/race-event';
 import { PhaseResult } from '../ui/results/phase-result';
 import { PublicPhaseResult, PublicRaceEvent } from '../ui/results/public-phase-result.model';
-@Component({ selector: 'app-race-page', imports: [TwoCarController, PhaseResult, RaceEvent], templateUrl: './race-page.html', styleUrl: './race-page.css' })
+@Component({ selector: 'app-race-page', imports: [UserNavigation,TwoCarController, PhaseResult, RaceEvent], templateUrl: './race-page.html', styleUrl: './race-page.css' })
 export class RacePage extends RaceSession {
     readonly gapReference = signal<'leader' | 'ahead'>('ahead');
     readonly playbackSeconds = signal(3);

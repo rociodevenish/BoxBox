@@ -1,4 +1,4 @@
-<main>
+<main><app-user-navigation [user]="user()" [connection]="lobbyConnection()" />
  <a class="back-link" href="/">← My campaigns</a>
  <header [class.create-header]="creating&&!campaign()" [class.campaign-title-card]="!!campaign()">
   @if(!creating||campaign()){<p class="eyebrow">Championship</p>}
@@ -61,7 +61,7 @@
   }
   </section>
   <section id="constructor-choices" class="campaign-next-action" aria-label="Your team">
-   <div class="team-summary"><div><p class="eyebrow">Your team</p><h2>{{myConstructor()?.constructorName||'Choose your constructor'}}</h2><p role="status">{{lobbyConnection()}}</p></div>
+   <div class="team-summary"><div><p class="eyebrow">Your team</p><h2>{{myConstructor()?.constructorName||'Choose your constructor'}}</h2></div>
     @if(myConstructor();as own){<button type="button" [attr.aria-label]="'Revoke '+own.constructorName+' selection'" [title]="lobbyLifecycle()==='lobby'?'Give up your constructor selection':'Constructor changes are locked for this event'" [disabled]="busy()||lobbyConnection()!=='Connected'||lobbyLifecycle()!=='lobby'" (click)="relinquishConstructor(own)">Revoke</button>}
    </div>
    @if(!myConstructor()){

@@ -148,6 +148,7 @@ export class RaceSession {
     readonly error = signal('');
     readonly busy = signal(false);
     readonly choices = signal<Choice[]>([]);
+    account(){return this.householdUser??null;}
     readonly connectionState = signal<'connecting' | 'connected' | 'disconnected' | 'unavailable'>('connecting');
     readonly pending = signal<Command | null>(null);
     readonly acknowledged = signal<Acknowledgement | null>(null);

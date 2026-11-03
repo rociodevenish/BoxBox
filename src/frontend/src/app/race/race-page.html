@@ -1,7 +1,7 @@
-<main [class.public-screen]="mode==='display'">
+<main [class.public-screen]="mode==='display'"><app-user-navigation [user]="account()" [connection]="mode==='new'?'':connectionState().charAt(0).toUpperCase()+connectionState().slice(1)" />
 @if(error() && (mode!=='controller'||!team()||connectionState()!=='connected')){<p role="alert">{{error()}}</p>}
 @if(mode!=='new'){
- <div class="connection"><p role="status">Connection: {{connectionState()}}</p>
+ <div class="connection">
  <a href="/race/new">Race setup</a>
  @if(mode==='display' && controllerLink){<a [href]="controllerLink">Team controller</a>}
  @if(mode==='controller'){<a [href]="'/race/display/'+id">Public display</a>}

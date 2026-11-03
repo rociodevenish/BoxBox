@@ -9,7 +9,13 @@ async function openPreparation(page:Page){
 }
 
 test('setup autosaves and three optional practice sessions preserve feedback and retry the same third session',async({page})=>{
- await openPreparation(page);const practice=page.getByRole('region',{name:'Practice sessions',exact:true}),setup=page.getByRole('region',{name:'Team-wide Weekend Setup',exact:true});
+ await openPreparation(page);
+ const navigation=page.getByRole('navigation',{name:'User navigation',exact:true});await expect(navigation.getByLabel('Connection status',{exact:true})).toHaveText('Connected');await expect(navigation).toContainText('Weekend host');
+ const refresh=page.getByRole('button',{name:'Refresh preparation',exact:true});await expect(refresh).toHaveText('');
+ const beforeRefresh=await page.getByRole('radio',{name:'Aero: Balanced',exact:true}).isChecked();await refresh.click();await expect(page.getByRole('radio',{name:'Aero: Balanced',exact:true})).toBeChecked({checked:beforeRefresh});
+ await expect(page.locator('header').getByText('Connected',{exact:true})).toHaveCount(0);
+ const refreshBounds=await refresh.boundingBox(),titleBounds=await page.getByRole('heading',{level:1}).boundingBox();expect(refreshBounds!.x).toBeGreaterThan(titleBounds!.x);expect(refreshBounds!.y).toBeLessThan(titleBounds!.y+titleBounds!.height);
+ const practice=page.getByRole('region',{name:'Practice sessions',exact:true}),setup=page.getByRole('region',{name:'Team-wide Weekend Setup',exact:true});
  await expect(setup.getByRole('button',{name:/^Run Practice/})).toHaveCount(0);await expect(page.getByRole('button',{name:/^Save (provisional|final)/})).toHaveCount(0);
  const saveIds:string[]=[];await page.route('**/preparation/teams/*/setup?*',async route=>{saveIds.push(route.request().postDataJSON().commandId);if(saveIds.length===1){const response=await route.fetch();expect(response.ok()).toBeTruthy();await route.abort('failed');}else await route.continue();});
  await page.getByRole('radio',{name:'Aero: Speed',exact:true}).check();await expect(page.getByRole('alert')).toContainText('Save confirmation unavailable');await setup.getByRole('button',{name:'Retry saving choices',exact:true}).click();await expect(page.getByRole('status')).toContainText('Choices saved');expect(saveIds).toHaveLength(2);expect(saveIds[0]).toBe(saveIds[1]);await page.unroute('**/preparation/teams/*/setup?*');
