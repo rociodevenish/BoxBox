@@ -24,7 +24,7 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
  await expect(page.locator('#campaign-calendar article[aria-current="true"]')).toHaveCount(1);
  await expect(page.locator('#campaign-calendar .calendar-strip article>span')).toHaveText(['Italy','Monaco']);
  for(const width of [360,1920]){await page.setViewportSize({width,height:900});
-  const bounds=await Promise.all([page.locator('header'),page.getByRole('navigation',{name:'Campaign navigation'}),page.locator('#campaign-calendar'),overview,page.getByRole('region',{name:'Your team',exact:true}),page.getByRole('region',{name:'Season credits',exact:true})].map(element=>element.boundingBox()));
+  const bounds=await Promise.all([page.locator('header'),page.getByRole('navigation',{name:'Campaign navigation'}),page.locator('#campaign-calendar'),page.getByRole('region',{name:'Your team',exact:true}),page.getByRole('region',{name:'Season credits',exact:true}),overview].map(element=>element.boundingBox()));
   for(let index=1;index<bounds.length;index++)expect(bounds[index]!.y).toBeGreaterThanOrEqual(bounds[index-1]!.y+bounds[index-1]!.height);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   const row=overview.getByRole('article',{name:'Ferrari lobby status',exact:true});
