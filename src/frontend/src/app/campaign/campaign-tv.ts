@@ -1,7 +1,7 @@
 import {Component,signal} from '@angular/core';
 import {HubConnection,HubConnectionBuilder} from '@microsoft/signalr';
 import {apiUrl} from '../api-url';
-import {CardImage,imageUrl,legacyCircuitImage} from '../ui/content-card.model';
+import {CardImage,imageUrl,legacyCircuitImage,circuitCountry} from '../ui/content-card.model';
 import {UserNavigation} from '../ui/user-navigation';
 import {TimingTower} from '../ui/timing/timing-tower';
 import type {PublicClassification} from '../ui/timing/public-classification.model';
@@ -61,6 +61,7 @@ export class CampaignTv {
  event(){const state=this.campaign();return state?.nextPreparation?state.calendar.find(event=>event.eventId===state.nextPreparation!.eventId):state?.calendar[state.eventIndex];}
  completed(event:Event){const state=this.campaign();return !!state&&(event.order<state.eventIndex+1||event.order===state.eventIndex+1&&['event-result-committed','season-complete'].includes(state.lifecycle));}
  image(event:Event){return imageUrl(event.image??legacyCircuitImage(event.trackId));}
+ eventCountry(event:Event){return circuitCountry(event.trackId)||event.eventName||event.trackName;}
  portrait(id:string){const asset=portraits.portraits.find(driver=>'driver-'+driver.driverId===id);return asset?'/'+asset.runtimeUrl:'';}
  claim(id:string){return this.lobby()?.teams.find(team=>team.teamId===id);}
  online(id:string|null){return this.connection()==='Connected'&&this.players().some(player=>player.playerId===id);}

@@ -13,6 +13,7 @@ export function legacyCircuitImage(id:string):CardImage|null {
  const track=tracks.tracks.find(track=>track.id===id);
  return track?{assetId:'legacy-'+id,entityId:id,url:track.url,objectPosition:'center center',width:960,height:640}:null;
 }
+export function circuitCountry(id:string):string{return tracks.tracks.find(track=>track.id===id)?.countryName??'';}
 export function frozenDriverCard(driver:FrozenDriver,ownership:DriverCardViewModel['ownership']=null):DriverCardViewModel {
  const names=driver.name.trim().split(/\s+/),display=driver.presentation;
  const group=(name:string):DisplayRating=>{const value=display?.simpleGroups[name];return value===1||value===2||value===3||value===4||value===5?value:null;};

@@ -1,6 +1,6 @@
 import {UserNavigation} from '../ui/user-navigation';
 import {ContentCard} from '../ui/content-card';
-import {ContentCardViewModel,PersonnelPresentation,FrozenDriver,CardImage,personnelCard,imageUrl,attributeLabel,legacyCircuitImage} from '../ui/content-card.model';
+import {ContentCardViewModel,PersonnelPresentation,FrozenDriver,CardImage,personnelCard,imageUrl,attributeLabel,legacyCircuitImage,circuitCountry} from '../ui/content-card.model';
 import portraits from '../../../public/portraits/manifest.json';
 import {Component,signal} from '@angular/core';
 import type {User} from 'firebase/auth';
@@ -68,6 +68,7 @@ export class CampaignPage {
   }catch{if(read===this.preparationReviewRead)this.previousPreparation.set(null);}
  }
  myConstructor(){return this.constructorClaims().find(team=>team.playerId===this.ownPlayer());}
+ eventCountry(event:Event){return circuitCountry(event.trackId)||event.eventName||event.trackName;}
  nextEvent(){const season=this.campaign();if(!season)return null;const upcoming=season.lifecycle==='event-result-committed';return season.calendar[season.eventIndex+(upcoming?1:0)]??null;}
  eventImage(event:Event){return imageUrl(this.calendarView(event).image);}
  readonly failedEventImage=signal('');
@@ -88,6 +89,7 @@ export class CampaignPage {
   try{this.applyPreparationReadiness(await hub.invoke<PreparationReadiness>('SubscribePreparation',id));}catch{this.preparationRevisions.delete(id);}
  }
  canClaimConstructor(team:ConstructorClaim){return !this.busy()&&this.lobbyConnection()==='Connected'&&this.lobbyLifecycle()==='lobby'&&!team.playerId&&!this.myConstructor();}
+ async claimConstructor(team:ConstructorClaim){if(this.canClaimConstructor(team))await this.claim(team.teamId);}
  async relinquishConstructor(team:ConstructorClaim){await this.run(async()=>{this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+this.campaign()!.weekendId+'/claims/release',{teamId:team.teamId,deviceId:this.device,assignmentRevision:team.assignmentRevision}));await this.loadControllers();});}
  async approveConstructor(team:ConstructorClaim){await this.run(async()=>{this.applyConstructorLobby(await this.request<ConstructorLobby>('/api/lobbies/'+this.campaign()!.weekendId+'/assignments',{teamId:team.teamId,playerId:team.playerId,deviceId:null,control:team.control}));await this.loadControllers();});}
  private applyConstructorLobby(lobby:ConstructorLobby){if(lobby.sessionId!==this.campaign()?.weekendId||lobby.revision<this.lobbyRevision)return;this.lobbyRevision=lobby.revision;this.lobbyInfo.set(lobby);this.constructorClaims.set(lobby.teams);this.lobbyLifecycle.set(lobby.lifecycle);void this.watchStage();}
