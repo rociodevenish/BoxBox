@@ -17,7 +17,7 @@ public sealed partial class QualifyingTests
         (await client.PostAsJsonAsync(root,await StartCommand(client,id))).EnsureSuccessStatusCode();
         for(var stage=1;stage<=3;stage++)
         {
-            clock.Advance(30);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
+            clock.Advance(30);await QualifyingBailout.FinishOpenWindow(client,id);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
             if(stage<3){var state=(await client.GetFromJsonAsync<QualifyingPublicSnapshot>(root))!;(await client.PostAsJsonAsync(root+"/continue",new DueTransitionInput(Guid.NewGuid().ToString(),stage,state.WindowRevision))).EnsureSuccessStatusCode();}
         }
         var route=$"/api/sessions/{id}";var opening=(await client.GetFromJsonAsync<PublicSnapshot>(route))!;

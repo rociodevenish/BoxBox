@@ -40,7 +40,7 @@ public sealed class CampaignNextEventTests
   await Ready(client,first,device);
   (await client.PostAsJsonAsync($"/api/campaigns/{id}/start",new CampaignStartInput(Guid.NewGuid().ToString()))).EnsureSuccessStatusCode();
   var sessions=server.Services.GetRequiredService<SessionCoordinator>();
-  for(var n=0;n<80&&sessions.CommittedCampaignResult(first) is null;n++){clock.Advance();await sessions.SweepWakeups();}
+  for(var n=0;n<80&&sessions.CommittedCampaignResult(first) is null;n++){clock.Advance();await QualifyingBailout.FinishOpenWindow(client,first);await sessions.SweepWakeups();}
   (await client.PostAsJsonAsync($"/api/campaigns/{id}/commit-result?deviceId={device}",new{})).EnsureSuccessStatusCode();
   var newDeviceReturn=await client.PostAsJsonAsync($"/api/campaigns/{id}/return",new{});newDeviceReturn.EnsureSuccessStatusCode();
   var readOnly=(await newDeviceReturn.Content.ReadFromJsonAsync<JoinedLobby>())!;
@@ -74,7 +74,7 @@ public sealed class CampaignNextEventTests
   if(interrupted==3){store.Match="campaign-";store.Remaining=1;store.CommitFirst=committedFirst;var lost=await retry.PostAsJsonAsync($"/api/campaigns/{id}/next/start",new CampaignStartInput(Guid.NewGuid().ToString()));Assert.Equal(HttpStatusCode.ServiceUnavailable,lost.StatusCode);}
   var starts=await Task.WhenAll(retry.PostAsJsonAsync($"/api/campaigns/{id}/next/start",new CampaignStartInput(Guid.NewGuid().ToString())),observer.PostAsJsonAsync($"/api/campaigns/{id}/next/start",new CampaignStartInput(Guid.NewGuid().ToString())));foreach(var response in starts)response.EnsureSuccessStatusCode();
   state=(await starts[0].Content.ReadFromJsonAsync<CampaignSnapshot>())!;Assert.Equal(1,state.EventIndex);Assert.Equal(second,state.WeekendId);Assert.Single(state.Results!);Assert.Equal(101,state.Standings!.Drivers.Sum(r=>r.Points));
-  var resumed=recovered.Services.GetRequiredService<SessionCoordinator>();resumed.RefreshCampaignWeekend(second);for(var n=0;n<80&&resumed.CommittedCampaignResult(second) is null;n++){clock.Advance();await resumed.SweepWakeups();}
+  var resumed=recovered.Services.GetRequiredService<SessionCoordinator>();resumed.RefreshCampaignWeekend(second);for(var n=0;n<80&&resumed.CommittedCampaignResult(second) is null;n++){clock.Advance();await QualifyingBailout.FinishOpenWindow(retry,second);await resumed.SweepWakeups();}
   if(interrupted==4){store.Match="campaign-";store.Remaining=1;store.CommitFirst=committedFirst;var lost=await retry.PostAsJsonAsync($"/api/campaigns/{id}/commit-result?deviceId={nextDevice}",new{});Assert.Equal(committedFirst?HttpStatusCode.OK:HttpStatusCode.ServiceUnavailable,lost.StatusCode);}
   var committed=await retry.PostAsJsonAsync($"/api/campaigns/{id}/commit-result?deviceId={nextDevice}",new{});committed.EnsureSuccessStatusCode();state=(await committed.Content.ReadFromJsonAsync<CampaignSnapshot>())!;
   Assert.Equal(2,state.Results!.Count);Assert.Equal(202,state.Standings!.Drivers.Sum(r=>r.Points));

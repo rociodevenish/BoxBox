@@ -29,7 +29,11 @@ public sealed record QualifyingTeamSnapshot(string SessionId,string TeamId,long 
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<StartingTyreChoice>? StartingFallback=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] StartingTyreGuidance? StartingGuidance=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<QualifyingChoice>? DraftChoices=null,
-    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] long DraftRevision=0);
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] long DraftRevision=0,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<QualifyingCarOutlook>? Outlook=null);
+public sealed record QualifyingCarOutlook(string EntryId,IReadOnlyList<QualifyingOptionOutlook> Options);
+public sealed record QualifyingOptionOutlook(string Approach,int BestPosition,int LikelyPosition,int WorstPosition,int MistakePercent,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] string? Warning=null);
 public sealed record StartingTyreGuidance(string HelpLevel,bool AutoAcceptRecommendation,string PolicyVersion,string Explanation,IReadOnlyList<StartingTyreChoice>? Suggested,IReadOnlyList<string> Options);
 public sealed record QualifyingAssistance(string HelpLevel,bool AutoAcceptRecommendation,string Session,long WindowRevision,string PolicyVersion,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<QualifyingPolicyCar>? Cars);
 

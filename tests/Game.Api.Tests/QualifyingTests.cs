@@ -15,7 +15,7 @@ namespace Game.Api.Tests;
 public sealed partial class QualifyingTests
 {
     [Fact]
-    public async Task Guided_plans_survive_settings_changes_restart_and_expiry_without_replacing_human_locks()
+    public async Task Guided_plans_survive_settings_changes_restart_and_host_bailout_without_replacing_human_locks()
     {
         var store=Store();var clock=new Clock();var token=await LobbyTests.Identity(false);
         await using var server=Server(store,clock);using var client=server.CreateClient();var(id,device)=await Ready(client,token,true);
@@ -33,13 +33,12 @@ public sealed partial class QualifyingTests
         Assert.Equal(advice,(await client.GetFromJsonAsync<JsonElement>(otherUri)).GetProperty("assistance").GetRawText());
         await using var restarted=Server(store,clock);using var recovered=restarted.CreateClient();recovered.DefaultRequestHeaders.Authorization=new("Bearer",token);
         Assert.Equal(advice,(await recovered.GetFromJsonAsync<JsonElement>(otherUri)).GetProperty("assistance").GetRawText());
-        clock.Advance(40);(await recovered.PostAsJsonAsync($"/api/lobbies/{id}/pause",new{})).EnsureSuccessStatusCode();
+        await QualifyingBailout.FinishOpenWindow(recovered,id);
         var automatic=await recovered.GetFromJsonAsync<JsonElement>(otherUri);
         Assert.Equal("recommendation-timeout",automatic.GetProperty("source").GetString());Assert.Equal("qualifying-observation-v1",automatic.GetProperty("policyVersion").GetString());
         Assert.Equal(other.GetProperty("assistance").GetProperty("cars").EnumerateArray().Select(c=>c.GetProperty("choice").GetRawText()),automatic.GetProperty("choices").EnumerateArray().Select(c=>c.GetRawText()));
         Assert.Equal(accepted,(await recovered.GetFromJsonAsync<JsonElement>(ownUri)).GetProperty("choices").GetRawText());
         PublicOnly(await recovered.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying"));
-        (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/resume",new{})).EnsureSuccessStatusCode();
         var finished=await recovered.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");
         (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/qualifying/continue",new{commandId=Guid.NewGuid().ToString(),phase=1,windowRevision=finished.GetProperty("windowRevision").GetInt64()})).EnsureSuccessStatusCode();
         foreach(var uri in new[]{ownUri,otherUri})
@@ -133,7 +132,7 @@ public sealed partial class QualifyingTests
             var own=await client.GetFromJsonAsync<JsonElement>(root+$"/teams/team-01?deviceId={device}");
             var choices=Choice(own) with{Session=$"Q{stage}"};
             if(choices.Choices!.Count>0)(await client.PostAsJsonAsync(root+$"/teams/team-01/choices?deviceId={device}",choices)).EnsureSuccessStatusCode();
-            if(choices.Choices!.Count==0&&own.GetProperty("lifecycle").GetString()=="awaiting-decisions"){clock.Advance(60);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();}
+            if(choices.Choices!.Count==0&&own.GetProperty("lifecycle").GetString()=="awaiting-decisions"){clock.Advance(60);await QualifyingBailout.FinishOpenWindow(client,id);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();}
             var result=await client.GetFromJsonAsync<JsonElement>(root);results.Add(result.GetProperty("result").Clone());
             Assert.Equal($"Q{stage}",result.GetProperty("session").GetString());
             Assert.Equal(stage==1?22:stage==2?16:10,result.GetProperty("result").GetProperty("ranking").GetArrayLength());
@@ -227,22 +226,24 @@ public sealed partial class QualifyingTests
         Assert.Equal(HttpStatusCode.Forbidden,(await recovered.PostAsJsonAsync(uri,command)).StatusCode);
     }
     [Fact]
-    public async Task Saved_deadline_pause_and_sweep_preserve_human_lock_and_fill_only_missing_teams()
+    public async Task Open_window_waits_through_pause_and_restart_until_host_bailout_fills_only_missing_teams()
     {
         var store=Store();var clock=new Clock();var token=await LobbyTests.Identity(false);await using var server=Server(store,clock);using var client=server.CreateClient();var(id,device)=await Ready(client,token,true);
         (await client.PostAsJsonAsync($"/api/lobbies/{id}/qualifying",await StartCommand(client,id))).EnsureSuccessStatusCode();
         var ownUri=$"/api/lobbies/{id}/qualifying/teams/team-01?deviceId={device}";var command=Choice(await client.GetFromJsonAsync<JsonElement>(ownUri));
         (await client.PostAsJsonAsync(ownUri.Replace("?","/choices?"),command)).EnsureSuccessStatusCode();
-        var initial=await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");Assert.Equal(40,initial.GetProperty("timingPolicy").GetProperty("effectiveSeconds").GetInt32());
         clock.Advance(10);(await client.PostAsJsonAsync($"/api/lobbies/{id}/pause",new{})).EnsureSuccessStatusCode();clock.Advance(100);
         await using var restarted=Server(store,clock);using var recovered=restarted.CreateClient();recovered.DefaultRequestHeaders.Authorization=new("Bearer",token);
-        Assert.Equal(0,await restarted.Services.GetRequiredService<SessionCoordinator>().SweepWakeups());
         (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/resume",new{})).EnsureSuccessStatusCode();
-        var resumed=await recovered.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");Assert.Equal(clock.GetUtcNow().AddSeconds(30),resumed.GetProperty("decisionDeadlineUtc").GetDateTimeOffset());
-        clock.Advance(30);Assert.Equal(1,await restarted.Services.GetRequiredService<SessionCoordinator>().SweepWakeups());
+        clock.Advance(3600);Assert.Equal(0,await restarted.Services.GetRequiredService<SessionCoordinator>().SweepWakeups());
+        var open=await recovered.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");
+        Assert.Equal("awaiting-decisions",open.GetProperty("lifecycle").GetString());Assert.False(open.TryGetProperty("decisionDeadlineUtc",out var due)&&due.ValueKind!=JsonValueKind.Null);
+        var finish=new DueTransitionInput(Guid.NewGuid().ToString(),1,open.GetProperty("windowRevision").GetInt64());
+        (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/qualifying/finish",finish)).EnsureSuccessStatusCode();
         var result=await recovered.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");Assert.Equal("session-result",result.GetProperty("lifecycle").GetString());
         Assert.Equal("human",result.GetProperty("teams")[0].GetProperty("source").GetString());Assert.Equal("timeout-ai",result.GetProperty("teams")[1].GetProperty("source").GetString());
         Assert.Equal("All-Out",(await recovered.GetFromJsonAsync<JsonElement>(ownUri)).GetProperty("choices")[1].GetProperty("approach").GetString());
+        (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/qualifying/finish",finish)).EnsureSuccessStatusCode();
         Assert.Equal(0,await restarted.Services.GetRequiredService<SessionCoordinator>().SweepWakeups());Assert.Equal(result.GetRawText(),(await recovered.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying")).GetRawText());
     }
     [Theory]

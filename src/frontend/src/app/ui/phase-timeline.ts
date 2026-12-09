@@ -1,4 +1,4 @@
-import {Component,OnDestroy,computed,effect,input,signal} from '@angular/core';
+import {Component,OnDestroy,computed,effect,input,output,signal} from '@angular/core';
 import {apiUrl} from '../api-url';
 
 export interface PhaseTimelineEvent {atMs:number;lap:number|null;kind:string;cars:string[];text:string;spotlight?:boolean;holdMs?:number}
@@ -14,13 +14,16 @@ export interface PhaseTimeline {phase:string;laps:number[];startsAtUtc:string;du
  `,styles:[`.phase-timeline{margin:0 0 24px;padding:16px 20px;border:1px solid #394559;border-radius:12px;background:#121d2c}.status{margin:0 0 12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:.8rem;color:#d8e3f2;display:flex;align-items:center;gap:8px}.pulse{width:10px;height:10px;border-radius:50%;background:#ff4d5e;animation:pulse 1.2s ease-in-out infinite}.spotlight{min-height:56px;display:flex;align-items:center}.spotlight strong{display:block;width:100%;padding:12px 16px;border-radius:8px;background:#7a1f2b;color:#fff;font-size:1.15rem;animation:arrive .35s ease-out}.spotlight strong[data-kind=incident]{background:#6b4a12}.feed{list-style:none;margin:12px 0 0;padding:0;max-height:320px;overflow-y:auto;display:flex;flex-direction:column-reverse}.feed li{padding:6px 0;border-top:1px solid #26344a;font-size:.9rem;color:#c4d2e4;overflow-wrap:anywhere}.feed li[data-kind=pace]{color:#85e3ce}.feed li.spotlit{color:#fff;font-weight:700}@keyframes pulse{50%{opacity:.25}}@keyframes arrive{from{transform:translateY(-6px);opacity:0}}@media(prefers-reduced-motion:reduce){.pulse,.spotlight strong{animation:none}}`]})
 export class PhaseTimelineView implements OnDestroy {
  readonly timeline=input<PhaseTimeline|null>();readonly sessionId=input<string>();
+ /** Emits the timeline's startsAtUtc once playback has ended on the shared clock. */
+ readonly ended=output<string>();private endedKey='';
  private readonly now=signal(Date.now());private readonly skewMs=signal(0);private timer?:ReturnType<typeof setInterval>;private calibrated='';private readonly synced=signal(false);
  // Until the server clock is known, show nothing rather than a feed at the wrong moment.
  readonly offset=computed(()=>{const phase=this.timeline();return phase&&this.synced()?this.now()+this.skewMs()-Date.parse(phase.startsAtUtc):-1;});
  readonly live=computed(()=>{const phase=this.timeline();return !!phase&&this.offset()<phase.durationMs;});
  readonly feed=computed(()=>(this.timeline()?.events??[]).filter(event=>event.atMs<=this.offset()));
  readonly spotlight=computed(()=>[...this.feed()].reverse().find(event=>event.spotlight&&this.offset()<event.atMs+(event.holdMs??0))??null);
- constructor(){effect(()=>{const phase=this.timeline(),id=this.sessionId();if(!phase||!id)return;const key=id+'|'+phase.startsAtUtc;if(key===this.calibrated)return;this.calibrated=key;this.synced.set(false);void this.calibrate(id);});}
+ constructor(){effect(()=>{const phase=this.timeline(),id=this.sessionId();if(!phase||!id)return;const key=id+'|'+phase.startsAtUtc;if(key===this.calibrated)return;this.calibrated=key;this.synced.set(false);void this.calibrate(id);});
+  effect(()=>{const phase=this.timeline();if(phase&&this.synced()&&!this.live()&&this.endedKey!==phase.startsAtUtc){this.endedKey=phase.startsAtUtc;this.ended.emit(phase.startsAtUtc);}});}
  ngOnDestroy(){clearInterval(this.timer);}
  private play(){clearInterval(this.timer);this.now.set(Date.now());this.timer=setInterval(()=>{this.now.set(Date.now());if(!this.live())clearInterval(this.timer);},200);}
  /** Device clocks drift; the server's clock is the shared reference for startsAt. */

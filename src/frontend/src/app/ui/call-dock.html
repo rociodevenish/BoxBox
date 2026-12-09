@@ -1,0 +1,19 @@
+<section class="call-dock" aria-label="Your call" [class.collapsed]="locked()">
+ @if(locked()){
+  <p class="locked-line" role="status"><strong>Calls locked</strong><span>Change until it plays out</span><button type="button" class="change" (click)="change.emit()">Change</button></p>
+ }@else{
+  <h2>Your call</h2>
+  <div class="cars">@for(car of cars();track car.entryId){
+   <article class="car" [attr.aria-label]="car.name">
+    <header>@if(car.portrait;as src){<img class="portrait" [src]="src" alt="" (error)="$any($event.target).hidden=true" />}<strong>{{car.name}}</strong></header>
+    @for(decision of car.decisions;track decision.id){<fieldset [disabled]="busy()"><legend>{{decision.label}}</legend><div class="options">@for(option of decision.options;track option.value){
+     <label class="option" [class.selected]="chosen(car.entryId,decision.id)===option.value" [class.risky]="!!option.warning">
+      <input type="radio" [name]="car.entryId+'-'+decision.id" [checked]="chosen(car.entryId,decision.id)===option.value" [attr.aria-label]="car.name+' '+decision.label+': '+option.label" (change)="choose(car.entryId,decision.id,option.value)" />
+      <strong>{{option.label}}</strong>@if(option.range){<span class="range">{{option.range}}</span>}@if(option.risk){<span class="risk">{{option.risk}}</span>}
+      @if(option.warning){<span class="warning" role="note">{{option.warning}}</span>}
+     </label>}</div></fieldset>}
+   </article>}</div>
+  @if(error()){<p role="alert">{{error()}}</p>}
+  <button type="button" class="action" (click)="lock()" [disabled]="!complete()||busy()">Lock calls</button>
+ }
+</section>

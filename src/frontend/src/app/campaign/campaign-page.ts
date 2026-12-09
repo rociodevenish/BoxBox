@@ -2,6 +2,8 @@ import {UserNavigation} from '../ui/user-navigation';
 import {ContentCard} from '../ui/content-card';
 import {PreparationWorkbench} from './preparation-workbench';
 import {PhaseTimelineView,type PhaseTimeline} from '../ui/phase-timeline';
+import {QualifyingDock} from './qualifying-dock';
+import {PhaseResultCard,type ResultRow} from '../ui/phase-result-card';
 import {ContentCardViewModel,PersonnelPresentation,FrozenDriver,CardImage,personnelCard,imageUrl,attributeLabel,legacyCircuitImage,circuitCountry} from '../ui/content-card.model';
 import portraits from '../../../public/portraits/manifest.json';
 import {Component,signal} from '@angular/core';
@@ -17,7 +19,8 @@ interface Standing {id:string;position:number;points:number}
 interface Weather {rainIntensity:number;wetness:number}
 interface CircuitBrief {sessionId:string;circuit:{name:string;demands:Record<string,number>};weather?:Weather|null;laps?:number}
 interface PreparationReadiness {sessionId:string;revision:number;lifecycle:string;readiness:Campaign['readiness'];circuit?:CircuitBrief['circuit'];weather?:Weather|null;laps?:number}
-interface QualifyingProgress {sessionId:string;revision:number;session:string;lifecycle:string;teams:{teamId:string;locked:boolean}[];weather?:Weather|null;timeline?:PhaseTimeline|null}
+interface QualifyingRank {position:number;entryId:string;teamId:string;status:string;timeMilliseconds:number|null}
+interface QualifyingProgress {sessionId:string;revision:number;session:string;lifecycle:string;paused?:boolean;windowRevision?:number;teams:{teamId:string;locked:boolean}[];drivers?:{entryId:string;name:string;teamId:string}[];results?:{session:string;ranking:QualifyingRank[]}[];weather?:Weather|null;timeline?:PhaseTimeline|null}
 interface RaceProgress {sessionId:string;revision:number;phase:number;lifecycle:string;readiness:{teamId:string;locked:boolean}[]|null;leaderLap:number;totalLaps:number;weather?:Weather|null}
 interface AwaitingTeam {teamId:string;constructorName:string;step:string;status:'Locked'|'Deciding'|'Idle';idleSeconds:number;idleSinceUtc:string|null}
 interface Awaiting {sessionId:string;revision:number;stage:string;waitingOn:string[];teams:AwaitingTeam[]}
@@ -39,10 +42,10 @@ interface ConstructionOption {id:string;name:string;cost:number;summary:string;m
 interface ConstructionRecommendation {version:string;optionIds:string[];cost:number;remainingCredits:number;explanation:string;affordableAlternatives:number}
 interface ConstructionTeam {recommendation?:ConstructionRecommendation|null;confirmed:{id:string;cost:number;finalRevision:number;commandId:string}|null;teamId:string;catalogue:{version:string;sourceVersion:string;mappingVersion:string;categories:{id:string;label:string;options:ConstructionOption[]}[]};draft:{revision:number;optionIds:string[]};preview:{cost:number;balance:number;remainingCredits:number;affordable:boolean;ratings:Record<string,number>;groups:Record<string,number>;driverFits:{driverId:string;name:string;compatibility:number;description:string}[];tracks:{trackId:string;name:string;strengths:string[];compromises:string[];demandSummary:string}[];explanation:string}}
 interface Joined {campaign:Campaign;weekend:{lobby:ConstructorLobby;membership:{deviceId:string;playerId:string;isHost:boolean}}}
-@Component({selector:'app-campaign-page',imports:[UserNavigation,ContentCard,PreparationWorkbench,PhaseTimelineView],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
+@Component({selector:'app-campaign-page',imports:[UserNavigation,ContentCard,PreparationWorkbench,PhaseTimelineView,QualifyingDock,PhaseResultCard],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
 export class CampaignPage {
  readonly constructorClaims=signal<ConstructorClaim[]>([]);readonly ownPlayer=signal('');readonly isHost=signal(false);readonly lobbyLifecycle=signal('lobby');readonly lobbyConnection=signal('Connecting');
- readonly qualifyingProgress=signal<QualifyingProgress|null>(null);readonly raceProgress=signal<RaceProgress|null>(null);
+ readonly qualifyingProgress=signal<QualifyingProgress|null>(null);readonly endedTimeline=signal('');readonly raceProgress=signal<RaceProgress|null>(null);
  // Keys are "Kind:sessionId" so each stream maps onto a Subscribe<Kind>/Unsubscribe<Kind> hub pair.
  private streams=new Set<string>();
  readonly circuitBrief=signal<CircuitBrief|null>(null);private circuitBriefId='';
@@ -102,6 +105,20 @@ export class CampaignPage {
   const names=snapshot.waitingOn.map(id=>snapshot.teams.find(team=>team.teamId===id)?.constructorName??this.teamName(id));
   const headline=names.length?'Waiting on '+(names.length===1?names[0]:names.slice(0,-1).join(', ')+' and '+names[names.length-1]):'All teams locked';
   const own=this.myConstructor()?.teamId;return {headline,rows:snapshot.teams.map(team=>({...team,own:team.teamId===own}))};
+ }
+ /** The dock is only for the player's teams that the open qualifying window waits on or has locked. */
+ qualifyingDocks(){const qualifying=this.qualifyingProgress();if(this.raceProgress()||!qualifying||qualifying.lifecycle!=='awaiting-decisions'||!this.user()||!this.device)return [];return this.controlledTeams().filter(id=>qualifying.teams.some(team=>team.teamId===id)).map(teamId=>({sessionId:qualifying.sessionId,teamId,device:this.device}));}
+ qualifyingStalled(){const qualifying=this.qualifyingProgress();return !this.raceProgress()&&qualifying?.lifecycle==='awaiting-decisions'&&!qualifying.paused&&!!this.awaiting()?.waitingOn.length;}
+ async finishQualifying(){const qualifying=this.qualifyingProgress();if(!qualifying)return;await this.run(async()=>{await this.request('/api/lobbies/'+qualifying.sessionId+'/qualifying/finish',{commandId:crypto.randomUUID(),phase:Number(qualifying.session.slice(1)),windowRevision:qualifying.windowRevision});});}
+ /** The last resolved window: kept on screen while the next one is open, and its calls arrive once playback ends. */
+ qualifyingResult(){
+  const qualifying=this.qualifyingProgress(),timeline=qualifying?.timeline;if(this.raceProgress()||!qualifying||!timeline||this.endedTimeline()!==timeline.startsAtUtc)return null;
+  const names=new Map((qualifying.drivers??[]).map(driver=>[driver.entryId,driver.name])),own=new Set(this.controlledTeams()),order=['Q1','Q2','Q3'];
+  const previous=qualifying.results?.find(result=>result.session===order[order.indexOf(timeline.phase)-1])?.ranking;
+  const rows:ResultRow[]=(timeline.result.classification as QualifyingRank[]).map(row=>({position:row.position,entryId:row.entryId,driverName:names.get(row.entryId)??row.entryId,teamName:this.teamName(row.teamId),own:own.has(row.teamId),
+   detail:row.timeMilliseconds===null?'No time':Math.floor(row.timeMilliseconds/60000)+':'+String(Math.floor(row.timeMilliseconds%60000/1000)).padStart(2,'0')+'.'+String(row.timeMilliseconds%1000).padStart(3,'0'),
+   previousPosition:previous?.find(rank=>rank.entryId===row.entryId)?.position??null}));
+  return {phase:timeline.phase,rows,calls:timeline.result.revealedCalls.map(call=>({teamName:this.teamName(call.teamId),driverName:names.get(call.entryId)??call.entryId,call:call.call}))};
  }
  isHumanTeam(teamId:string){return !!this.teamClaim(teamId)?.playerId;}
  paddockTeams(teams:Team[]){return [...teams.filter(team=>this.isHumanTeam(team.teamId)),...teams.filter(team=>!this.isHumanTeam(team.teamId))];}

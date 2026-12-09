@@ -57,11 +57,10 @@ public sealed partial class SessionCoordinator
             if(input.Weekends[0].Configuration is {Weather:not null,WetTyres:not null} wetConfiguration)
                 input=input with{ModelVersion=Qualifying.WetModelVersion,Conditions=Qualifying.SessionConditions(wetConfiguration,input.Seed,"Q1")};
             var timing=BuildTimingPolicy(lobby,lobby.RequiredTeams) with{TimeoutPolicy=QualifyingTimeoutDisclosure};
-            var deadline=clock.GetUtcNow().AddSeconds(timing.EffectiveSeconds);var revision=lobby.Revision+1;
+            var revision=lobby.Revision+1;
             var locks=new Dictionary<string,QualifyingLock>();
             var ack=new StartQualifyingAck(key,id,revision,"Q1",frozen.ContextId);
-            var state=new QualifyingState(QualifyingModule,"Q1",revision,revision,frozen,input,locks,[],[],new(){{key,new(fingerprint,ack)}},timing,deadline,
-                new(id,Guid.NewGuid().ToString("N"),"qualifying-decision",1,revision,deadline));
+            var state=new QualifyingState(QualifyingModule,"Q1",revision,revision,frozen,input,locks,[],[],new(){{key,new(fingerprint,ack)}},timing,null,null);
             state=FreezeQualifyingPolicies(lobby,state);
             // Validate the frozen complete policy choices before any mutation.
             _=Qualifying.Resolve(input with{Choices=state.Locks.Values.Concat(state.TimeoutLocks.Values).SelectMany(plan=>plan.Choices).ToArray()});
@@ -97,10 +96,8 @@ public sealed partial class SessionCoordinator
             var eligible=QualifyingDrivers(state).Where(c=>c.TeamId==teamId).Select(c=>c.EntryId).Order(StringComparer.Ordinal).ToArray();
             if(eligible.Length==0||!choices.Select(c=>c.EntryId).SequenceEqual(eligible)||choices.Any(c=>c.Approach is not ("Safe" or "Push" or "All-Out")))
                 throw new SessionFault(SessionFailure.InvalidInput,"Lock exactly one Safe, Push or All-Out choice for each eligible driver.");
-            if(command.Session!=state.Session||command.Revision!=state.WindowRevision||state.Paused||state.Lifecycle!="awaiting-decisions"||state.Locks.ContainsKey(teamId))
-                throw new SessionFault(SessionFailure.Conflict,"This qualifying window changed or your team is already locked.");
-            if(state.Deadline is {} deadline&&clock.GetUtcNow()>=deadline)
-                throw new SessionFault(SessionFailure.Conflict,"The qualifying deadline has passed. Refresh the recorded result.");
+            if(command.Session!=state.Session||command.Revision!=state.WindowRevision||state.Paused||state.Lifecycle!="awaiting-decisions")
+                throw new SessionFault(SessionFailure.Conflict,"This qualifying window changed or already played out.");
             state.Locks[teamId]=new("human","human-v1",choices);state=state with{Revision=state.Revision+1};
             if(RequiredQualifyingTeams(lobby,state).All(state.Locks.ContainsKey))state=ResolveQualifying(lobby,state);
             var ack=new QualifyingAck(key,id,teamId,state.Session,state.Revision,state.Lifecycle);state.Commands[key]=new(fingerprint,ack);
@@ -168,7 +165,12 @@ public sealed partial class SessionCoordinator
             state.StartingTyres is null?null:Enum.GetNames<TyreCompound>(),state.StartingTyres?.Observed is {} observed?StartingSuitability(observed):null,circuit.Image,state.Timeline?.Public(clock.GetUtcNow()));
     }
     private static QualifyingTeamSnapshot ProjectQualifyingTeam(Lobby lobby,QualifyingState state,string team,Assignment assignment,bool includeDraft=false)=>state.StartingTyres is not null?ProjectStartingTyreTeam(lobby,state,team,assignment):new(lobby.Id,team,state.WindowRevision,assignment.Revision,state.Session,
-        state.Lifecycle,state.Locks.ContainsKey(team),QualifyingDrivers(state).Where(c=>c.TeamId==team).ToArray(),state.Locks.GetValueOrDefault(team)?.Choices,ProjectQualifyingAdvice(state,team),state.Locks.GetValueOrDefault(team)?.Source,state.Locks.GetValueOrDefault(team)?.PolicyVersion,Forecast:QualifyingForecast(state,team),DraftChoices:includeDraft?CurrentQualifyingDraft(state,team)?.Choices:null,DraftRevision:includeDraft?CurrentQualifyingDraft(state,team)?.Revision??0:0);
+        state.Lifecycle,state.Locks.ContainsKey(team),QualifyingDrivers(state).Where(c=>c.TeamId==team).ToArray(),state.Locks.GetValueOrDefault(team)?.Choices,ProjectQualifyingAdvice(state,team),state.Locks.GetValueOrDefault(team)?.Source,state.Locks.GetValueOrDefault(team)?.PolicyVersion,Forecast:QualifyingForecast(state,team),DraftChoices:includeDraft?CurrentQualifyingDraft(state,team)?.Choices:null,DraftRevision:includeDraft?CurrentQualifyingDraft(state,team)?.Revision??0:0,Outlook:QualifyingOutlook(state,team));
+    private const int HighMistakePercent=10;
+    private static QualifyingCarOutlook[]? QualifyingOutlook(QualifyingState state,string team)=>state.Lifecycle!="awaiting-decisions"?null:QualifyingDrivers(state).Where(d=>d.TeamId==team).Select(driver=>
+        new QualifyingCarOutlook(driver.EntryId,Qualifying.Outlook(state.Input,driver.EntryId).Select(option=>new QualifyingOptionOutlook(option.Approach,option.BestPosition,option.LikelyPosition,option.WorstPosition,option.MistakePercent,
+            string.Join(" · ",new[]{state.Input.Rules.Retain>0&&option.LikelyPosition>state.Input.Rules.Retain?$"{option.Approach} probably ends {driver.Name.Split(' ')[^1]}'s weekend in {state.Session}":null,
+                option.MistakePercent>=HighMistakePercent?$"{option.MistakePercent}% chance of no time":null}.OfType<string>()) is {Length:>0} warning?warning:null)).ToArray())).ToArray();
     public IReadOnlyList<QualifyingTeamSnapshot> QualifyingControllerUpdates(string id)
     {lock(gate){var lobby=RequireLobby(id);var state=ReadQualifying(lobby);return lobby.Assignments.Select(p=>ProjectQualifyingTeam(lobby,state,p.Key,p.Value,true)).ToArray();}}
 }

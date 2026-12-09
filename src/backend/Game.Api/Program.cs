@@ -13,6 +13,8 @@ builder.Services.AddSingleton<HouseholdSubscriptions>();
 builder.Services.AddSingleton<LobbyPresence>();
 builder.Services.AddSingleton<AwaitingStatus>();
 builder.Services.AddHostedService<AwaitingSweep>();
+builder.Services.AddSingleton<PlaybackReveal>();
+builder.Services.AddHostedService<PlaybackRevealSweep>();
 builder.Services.AddSingleton<ISessionNotifications, SessionNotifications>();
 if(builder.Configuration["Weather:Policy"] is {Length:>0} weatherPolicy)
 {
@@ -87,6 +89,7 @@ app.Use(async(context,next)=>
     if(context.Request.Path.StartsWithSegments("/api/lobbies")&&context.GetRouteValue("id") is string session)
     {
         if(context.GetRouteValue("teamId") is string teamId)awaiting.RecordActivity(session,teamId);else awaiting.Watch(session);
+        context.RequestServices.GetRequiredService<PlaybackReveal>().Watch(session);
     }
     await awaiting.PublishChanged();
 });

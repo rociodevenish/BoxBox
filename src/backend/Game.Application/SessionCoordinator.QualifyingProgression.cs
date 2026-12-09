@@ -52,6 +52,28 @@ public sealed partial class SessionCoordinator
             await PublishQualifying(id);return snapshot;
         }finally{mutations.Release();}
     }
+    /// <summary>Host bailout: stalled teams take their frozen automatic calls and the window resolves; human locks stand.</summary>
+    public async Task<QualifyingPublicSnapshot> FinishQualifyingWindow(string id,AuthIdentity identity,DueTransitionInput input)
+    {
+        if(input is null||!Guid.TryParse(input.CommandId,out var commandId)||commandId==Guid.Empty)
+            throw new SessionFault(SessionFailure.InvalidInput,"Finishing the window needs a command identity.");
+        input=input with{CommandId=commandId.ToString()};
+        await mutations.WaitAsync();try
+        {
+            QualifyingPublicSnapshot snapshot;
+            lock(gate)
+            {
+                var lobby=RequireLobby(id);RequireHost(lobby,identity);var state=ReadQualifying(lobby);
+                var commands=state.ContinueCommands??[];
+                if(commands.TryGetValue(input.CommandId,out var saved))return saved==input?ProjectQualifying(lobby,state):throw new SessionFault(SessionFailure.Conflict,"Command identity was already used differently.");
+                if(state.DraftCommands?.ContainsKey(input.CommandId)==true||state.Commands.ContainsKey(input.CommandId)||state.Starts.ContainsKey(input.CommandId))throw new SessionFault(SessionFailure.Conflict,"Command identity already belongs to another operation.");
+                if(state.Paused||state.Lifecycle!="awaiting-decisions"||Stage(state)!=input.Phase||state.WindowRevision!=input.WindowRevision)return ProjectQualifying(lobby,state);
+                commands[input.CommandId]=input;state=SettleExpiredQualifying(lobby,state with{ContinueCommands=commands}) with{Revision=state.Revision+1};
+                lobby.Revision++;WriteQualifying(lobby,state);Persist(id);snapshot=ProjectQualifying(lobby,state);
+            }
+            await PublishQualifying(id);return snapshot;
+        }finally{mutations.Release();}
+    }
     // Freeze automatic choices and per-player help before accepting a human lock.
     private QualifyingState OpenQualifyingStage(Lobby lobby,QualifyingState state)
     {
@@ -65,8 +87,7 @@ public sealed partial class SessionCoordinator
         var required=RequiredQualifyingTeams(lobby,state);
         var timing=BuildTimingPolicy(lobby,required) with{TimeoutPolicy=state.TimingPolicy.TimeoutPolicy};
         state=FreezeQualifyingPolicies(lobby,state);
-        var due=clock.GetUtcNow().AddSeconds(timing.EffectiveSeconds);
-        state=state with{TimingPolicy=timing,Deadline=due,Wakeup=new(lobby.Id,Guid.NewGuid().ToString("N"),"qualifying-decision",Stage(state),revision,due)};
+        state=state with{TimingPolicy=timing,Deadline=null,Wakeup=null};
         return required.Length==0?ResolveQualifying(lobby,state):state;
     }
     private LobbySnapshot SetQualifyingPaused(Lobby lobby,bool paused)
@@ -74,13 +95,10 @@ public sealed partial class SessionCoordinator
         var state=ReadQualifying(lobby);
         if(state.Paused==paused)return ProjectLobby(lobby);
         // Expired choices settle before the pause; accepted locks remain untouched.
-        if(paused&&state.Lifecycle is "awaiting-decisions" or "starting-tyres"&&state.Deadline is {} due&&clock.GetUtcNow()>=due)
-        {
-            state=state.Lifecycle=="starting-tyres"?SettleStartingTyres(lobby,state):SettleExpiredQualifying(lobby,state);
-        }
+        if(paused&&state.Lifecycle=="starting-tyres"&&state.Deadline is {} due&&clock.GetUtcNow()>=due)state=SettleStartingTyres(lobby,state);
         var remaining=state.Deadline is {} deadline?Math.Max(0,(deadline-clock.GetUtcNow()).TotalSeconds):state.Remaining;
         state=state with{Paused=paused,Revision=state.Revision+1,Remaining=paused?remaining:null,Deadline=null,Wakeup=null};
-        if(!paused&&state.Lifecycle is "awaiting-decisions" or "session-result" or "starting-tyres")
+        if(!paused&&state.Lifecycle is "session-result" or "starting-tyres")
         {
             var next=clock.GetUtcNow().AddSeconds(remaining??(state.Lifecycle=="session-result"?PresentationSeconds:state.TimingPolicy.EffectiveSeconds));
             state=state with{Deadline=next,Wakeup=new(lobby.Id,Guid.NewGuid().ToString("N"),state.Lifecycle=="session-result"?"qualifying-presentation":"qualifying-decision",Stage(state),state.WindowRevision,next)};

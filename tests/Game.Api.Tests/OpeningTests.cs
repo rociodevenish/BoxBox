@@ -15,7 +15,7 @@ public sealed partial class QualifyingTests
         (await client.PostAsJsonAsync(root,await StartCommand(client,id))).EnsureSuccessStatusCode();
         for(var stage=1;stage<=3;stage++)
         {
-            clock.Advance(30);await coordinator.SweepWakeups();
+            clock.Advance(30);await QualifyingBailout.FinishOpenWindow(client,id);await coordinator.SweepWakeups();
             if(stage<3){var state=(await client.GetFromJsonAsync<QualifyingPublicSnapshot>(root))!;(await client.PostAsJsonAsync(root+"/continue",new DueTransitionInput(Guid.NewGuid().ToString(),stage,state.WindowRevision))).EnsureSuccessStatusCode();}
         }
         var presentation=wakeups.Items.Last(w=>w.SessionId==id&&w.Kind=="presentation");
@@ -45,7 +45,7 @@ public sealed partial class QualifyingTests
         {
             var own=await client.GetFromJsonAsync<System.Text.Json.JsonElement>(root+$"/teams/team-01?deviceId={device}");
             var command=Choice(own) with{Session=$"Q{stage}"};
-            if(command.Choices!.Count==0){clock.Advance(60);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();}
+            if(command.Choices!.Count==0){clock.Advance(60);await QualifyingBailout.FinishOpenWindow(client,id);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();}
             else
             {
                 if(stage==3)store.Armed=true;

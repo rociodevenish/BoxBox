@@ -55,25 +55,44 @@ public static class Qualifying
             throw new ArgumentException("All attempts must use the same circuit.");
         var times=input.Choices.Select(choice=>
         {
-            var (weekend,car)=cars[choice.EntryId];
-            // Engineer Setup and Setup Feedback supply information, never extra qualifying pace.
-            var pace=(car.Source.Driver.Ratings["qualifyingPace"]-82)/10;
-            var fit=car.RaceDriver.Speed+car.RaceDriver.Cornering;
-            var compatibility=weekend.DriverFits.FirstOrDefault(f=>f.DriverId==car.Source.Driver.Id)?.Compatibility??100;
-            var (gain,spread,exposure)=choice.Approach switch{"Safe"=>(-.3,.25,.015),"Push"=>(.1,.65,.055),_=>(.35,1.15,.14)};
-            var mistakeChance=exposure*(1+(82-car.Source.Driver.Ratings["errorControl"])/100);
-            var wetness=input.Conditions?.Observed.Wetness??0;
-            var wet=WeekendPreparation.EffectiveWetWeather(car.Source,weekend.Setup);
-            // One existing abstract error opportunity, scaled once; no extra weather roll.
-            if(input.Conditions is not null)mistakeChance*=1+wetness*((100-wet.WetWeatherSkill)+(100-wet.Traction))/198;
-            var noTime=Unit(input,car.Source.Driver.Id,"error")<mistakeChance;
-            var wetLoss=input.Conditions is null?0:wetness*(6+weekend.Configuration.WetTyres!.WetSkillSeconds*((100-wet.WetWeatherSkill)+(100-wet.Traction))/198);
-            var seconds=wetLoss+weekend.Configuration.Track.BaseLapTime-pace-fit+(100-compatibility)*.002-gain
-                +(Unit(input,car.Source.Driver.Id,"pace")*2-1)*spread;
+            var (weekend,car)=cars[choice.EntryId];var attempt=Attempt(input,weekend,car,choice.Approach);
+            var noTime=Unit(input,car.Source.Driver.Id,"error")<attempt.MistakeChance;
+            var seconds=attempt.Centre+(Unit(input,car.Source.Driver.Id,"pace")*2-1)*attempt.Spread;
             return new QualifyingTime(choice.EntryId,car.Source.Driver.Id,car.Source.TeamId,noTime?"no-time":"valid",
                 noTime?null:(int)Math.Max(1,Math.Round(seconds*1000,MidpointRounding.AwayFromZero)));
         }).ToArray();
         return new(input.Session,input.Attempt,input.ModelVersion,RandomnessVersion,RulesVersion,Rank(times,order,input.Rules));
+    }
+    /// <summary>Seed-free finish range per approach for one entry against the eligible field at normal effort; never reads the attempt's random draws.</summary>
+    public static IReadOnlyList<QualifyingOutlook> Outlook(QualifyingAttemptInput input,string entryId)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var cars=input.Weekends.SelectMany(w=>w.Cars.Select(c=>(Weekend:w,Car:c))).Where(c=>input.PreSessionOrder.Contains(c.Car.Source.EntryId)).ToArray();
+        var own=cars.Single(c=>c.Car.Source.EntryId==entryId);
+        var field=cars.Where(c=>c.Car.Source.EntryId!=entryId).Select(c=>Attempt(input,c.Weekend,c.Car,"Push").Centre).ToArray();
+        int Position(double seconds)=>1+field.Count(other=>other<seconds);
+        return Approaches.Select(approach=>
+        {
+            var attempt=Attempt(input,own.Weekend,own.Car,approach);
+            return new QualifyingOutlook(approach,Position(attempt.Centre-attempt.Spread),Position(attempt.Centre),Position(attempt.Centre+attempt.Spread),
+                (int)Math.Round(Math.Min(1,attempt.MistakeChance)*100,MidpointRounding.AwayFromZero));
+        }).ToArray();
+    }
+    private static readonly string[] Approaches=["Safe","Push","All-Out"];
+    private static (double Centre,double Spread,double MistakeChance) Attempt(QualifyingAttemptInput input,EffectiveWeekend weekend,EffectiveWeekendCar car,string approach)
+    {
+        // Engineer Setup and Setup Feedback supply information, never extra qualifying pace.
+        var pace=(car.Source.Driver.Ratings["qualifyingPace"]-82)/10;
+        var fit=car.RaceDriver.Speed+car.RaceDriver.Cornering;
+        var compatibility=weekend.DriverFits.FirstOrDefault(f=>f.DriverId==car.Source.Driver.Id)?.Compatibility??100;
+        var (gain,spread,exposure)=approach switch{"Safe"=>(-.3,.25,.015),"Push"=>(.1,.65,.055),_=>(.35,1.15,.14)};
+        var mistakeChance=exposure*(1+(82-car.Source.Driver.Ratings["errorControl"])/100);
+        var wetness=input.Conditions?.Observed.Wetness??0;
+        var wet=WeekendPreparation.EffectiveWetWeather(car.Source,weekend.Setup);
+        // One existing abstract error opportunity, scaled once; no extra weather roll.
+        if(input.Conditions is not null)mistakeChance*=1+wetness*((100-wet.WetWeatherSkill)+(100-wet.Traction))/198;
+        var wetLoss=input.Conditions is null?0:wetness*(6+weekend.Configuration.WetTyres!.WetSkillSeconds*((100-wet.WetWeatherSkill)+(100-wet.Traction))/198);
+        return (wetLoss+weekend.Configuration.Track.BaseLapTime-pace-fit+(100-compatibility)*.002-gain,spread,mistakeChance);
     }
     /// <summary>Valid before no-time; equal times and no-times retain the fixed pre-session order.</summary>
     public static IReadOnlyList<QualifyingRank> Rank(IReadOnlyList<QualifyingTime> times,IReadOnlyList<string> preSessionOrder,QualifyingRules rules)

@@ -17,7 +17,7 @@ public sealed partial class QualifyingTests
         (await client.PostAsJsonAsync($"/api/lobbies/{id}/qualifying",await StartCommand(client,id))).EnsureSuccessStatusCode();
         for(var stage=1;stage<=3;stage++)
         {
-            clock.Advance(30);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
+            clock.Advance(30);await QualifyingBailout.FinishOpenWindow(client,id);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
             if(stage<3)
             {
                 var state=(await client.GetFromJsonAsync<QualifyingPublicSnapshot>($"/api/lobbies/{id}/qualifying"))!;
