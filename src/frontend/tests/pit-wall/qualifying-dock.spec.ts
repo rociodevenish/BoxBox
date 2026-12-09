@@ -45,7 +45,7 @@ test('Several players lock qualifying calls in the dock and see them revealed af
 
   // The own Awaiting decisions row jumps to the dock.
   const awaiting=page.getByRole('region',{name:'Awaiting decisions',exact:true});
-  await awaiting.getByRole('link',{name:'McLaren',exact:true}).click();await expect(page).toHaveURL(/#your-call$/);
+  await awaiting.getByRole('link',{name:'McLaren',exact:true}).click();await expect(page).toHaveURL(campaign+'#your-call');await expect(hostDock).toBeInViewport();
 
   await call(page,0,'Safe');await call(page,1,'Push');await lock.click();
   await expect(hostDock.getByRole('status')).toContainText('Change until it plays out');await expect(hostDock.getByRole('article')).toHaveCount(0);
@@ -55,7 +55,7 @@ test('Several players lock qualifying calls in the dock and see them revealed af
 
   // Calls stay out of public payloads while the window is open.
   const open=await(await request.get('/api/lobbies/'+weekend+'/qualifying')).text();
-  expect(open).not.toContain('All-Out');expect(open).not.toContain('revealedCalls');
+  expect(open).not.toMatch(/"(approach|choices|call)"/);expect(open).not.toContain('revealedCalls');
   await expect(raceControl.getByRole('button',{name:'AI finishes the rest',exact:true})).toBeVisible();
 
   // The last human lock closes the window without the host.

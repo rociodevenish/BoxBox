@@ -50,11 +50,13 @@ export class CampaignPage {
  /** The shared-screen Pit Wall: anonymous, read-only, and without host controls or any device's own team. */
  readonly tv=/^\/campaigns\/[^/]+\/tv$/.test(location.pathname);
  readonly constructorClaims=signal<ConstructorClaim[]>([]);readonly ownPlayer=signal('');readonly isHost=signal(false);readonly lobbyLifecycle=signal('lobby');readonly lobbyConnection=signal('Connecting');
- readonly qualifyingProgress=signal<QualifyingProgress|null>(null);readonly endedTimeline=signal('');readonly raceProgress=signal<RaceProgress|null>(null);
+ readonly qualifyingProgress=signal<QualifyingProgress|null>(null);readonly endedTimeline=signal('');private readonly keptTimeline=signal<PhaseTimeline|null>(null);readonly raceProgress=signal<RaceProgress|null>(null);
  // Keys are "Kind:sessionId" so each stream maps onto a Subscribe<Kind>/Unsubscribe<Kind> hub pair.
  private streams=new Set<string>();
  readonly circuitBrief=signal<CircuitBrief|null>(null);private circuitBriefId='';
- private applyQualifying(snapshot:QualifyingProgress){if(snapshot.sessionId!==this.campaign()?.weekendId||snapshot.revision<(this.qualifyingProgress()?.revision??-1))return;this.qualifyingProgress.set(snapshot);}
+ private applyQualifying(snapshot:QualifyingProgress){if(snapshot.sessionId!==this.campaign()?.weekendId||snapshot.revision<(this.qualifyingProgress()?.revision??-1))return;this.qualifyingProgress.set(snapshot);
+  // Opening the next window clears the server timeline, but its result stays on screen until that window plays.
+  if(snapshot.timeline)this.keptTimeline.set(snapshot.timeline);else if(snapshot.lifecycle!=='awaiting-decisions')this.keptTimeline.set(null);}
  private applyRace(snapshot:RaceProgress){if(snapshot.sessionId!==this.campaign()?.weekendId||snapshot.revision<(this.raceProgress()?.revision??-1))return;this.raceProgress.set(snapshot);}
  private wantedStreams(){const season=this.campaign();if(!season||season.lifecycle==='season-complete')return [];const id=season.weekendId,preparation=season.nextPreparation?.sessionId??(season.lifecycle==='event-preparation'?id:null),stage=this.lobbyLifecycle();return [...(preparation?['Preparation:'+preparation]:[]),...(stage==='qualifying'?['Qualifying:'+id]:[]),...(stage==='started'?['Public:'+id]:[])];}
  private async syncSubscriptions(){
@@ -117,7 +119,7 @@ export class CampaignPage {
  async finishQualifying(){const qualifying=this.qualifyingProgress();if(!qualifying)return;await this.run(async()=>{await this.request('/api/lobbies/'+qualifying.sessionId+'/qualifying/finish',{commandId:crypto.randomUUID(),phase:Number(qualifying.session.slice(1)),windowRevision:qualifying.windowRevision});});}
  /** The last resolved window: kept on screen while the next one is open, and its calls arrive once playback ends. */
  qualifyingResult(){
-  const qualifying=this.qualifyingProgress(),timeline=qualifying?.timeline;if(this.raceProgress()||!qualifying||!timeline||this.endedTimeline()!==timeline.startsAtUtc)return null;
+  const qualifying=this.qualifyingProgress(),timeline=qualifying?.timeline??(qualifying?.lifecycle==='awaiting-decisions'?this.keptTimeline():null);if(this.raceProgress()||!qualifying||!timeline||this.endedTimeline()!==timeline.startsAtUtc)return null;
   const names=new Map((qualifying.drivers??[]).map(driver=>[driver.entryId,driver.name])),own=new Set(this.controlledTeams()),order=['Q1','Q2','Q3'];
   const previous=qualifying.results?.find(result=>result.session===order[order.indexOf(timeline.phase)-1])?.ranking;
   const rows:ResultRow[]=(timeline.result.classification as QualifyingRank[]).map(row=>({position:row.position,entryId:row.entryId,driverName:names.get(row.entryId)??row.entryId,teamName:this.teamName(row.teamId),own:own.has(row.teamId),
@@ -208,7 +210,7 @@ export class CampaignPage {
   return hub;
  }
  private async joinLobby(hub:HubConnection){
-  const id=this.lobbyHubId;this.lobbyRevision=-1;this.presenceRevision=-1;this.connectedPlayers.set([]);this.qualifyingProgress.set(null);this.raceProgress.set(null);this.preparationRevisions.clear();
+  const id=this.lobbyHubId;this.lobbyRevision=-1;this.presenceRevision=-1;this.connectedPlayers.set([]);this.qualifyingProgress.set(null);this.keptTimeline.set(null);this.raceProgress.set(null);this.preparationRevisions.clear();
   if(this.tv)this.applyConstructorLobby(await hub.invoke<ConstructorLobby>('SubscribeLobbyDisplay',id));
   else{const joined=await hub.invoke<Joined['weekend']>('SubscribeLobby',id,this.device);this.ownPlayer.set(joined.membership.playerId);this.isHost.set(joined.membership.isHost);this.applyConstructorLobby(joined.lobby);}
   this.applyPresence(await this.request<{sessionId:string;revision:number;players:LobbyPlayer[]}>('/api/lobbies/'+id+'/presence'));await this.loadAwaiting(true);await this.reloadOwnedTeams();await this.syncSubscriptions();this.lobbyConnection.set('Connected');
@@ -216,6 +218,8 @@ export class CampaignPage {
  private async reloadCampaign(){const season=this.campaign();if(!season)return;try{const fresh=await this.request<Campaign>('/api/campaigns/'+season.campaignId+'?deviceId='+encodeURIComponent(this.device));if(this.campaign()?.campaignId===fresh.campaignId){this.campaign.set(fresh);void this.syncSubscriptions();}}catch{}}
  private async reloadOwnedTeams(){const season=this.campaign();if(!season||this.destroyed||this.tv)return;const teams=await this.request<{teamId:string}[]>('/api/lobbies/'+season.weekendId+'/controllers?deviceId='+encodeURIComponent(this.device));if(this.campaign()?.weekendId===season.weekendId){const ids=teams.map(team=>team.teamId);if(this.controlledTeams().some(id=>!ids.includes(id))){this.clearPreparationReview();this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();}this.controlledTeams.set(ids);await this.loadPreparationReview();void this.joinNextPreparation();}}
  ngOnDestroy(){this.destroyed=true;clearInterval(this.awaitingTimer);clearInterval(this.displayTimer);this.authUnsubscribe?.();this.clearPreparationReview();void this.lobbyHub?.stop();}
+ // The base href would send a bare fragment link to the home page.
+ readonly dockLink=location.pathname+'#your-call';
  readonly creating=location.pathname==='/campaigns/new';
  readonly draftMode=signal('Competitive');readonly draftPersonnel=signal('preset');readonly draftContent=signal('');
  readonly customCampaignName=signal<string|null>(null);
