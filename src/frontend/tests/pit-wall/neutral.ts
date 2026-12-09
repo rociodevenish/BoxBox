@@ -3,7 +3,7 @@ import {expect,type Page} from '@playwright/test';
 export async function neutral(tv:Page){
  await expect(tv.getByRole('button')).toHaveCount(0);
  await expect(tv.locator('.own-team')).toHaveCount(0);
- for(const name of ['Race Control','Campaign management','Your team','Your next step','Season credits','Campaign navigation','Your call','Your grid'])await expect(tv.getByRole('region',{name,exact:true})).toHaveCount(0);
+ for(const name of ['Race Control','Campaign management','Your team','Your next step','Season credits','Campaign navigation','Your call','Your grid','Develop bench'])await expect(tv.getByRole('region',{name,exact:true})).toHaveCount(0);
  await expect(tv.getByRole('navigation',{name:'Campaign navigation',exact:true})).toHaveCount(0);
  await expect(tv.getByRole('region',{name:/^Preparation workbench/})).toHaveCount(0);
  await expect(tv.getByText('Invite players',{exact:true})).toHaveCount(0);
