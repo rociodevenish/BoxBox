@@ -66,10 +66,11 @@ test('The Pit Wall holds the Grid until Lights out and the Classification until 
    await expect(held.getByRole('list',{name:'Points and strategies',exact:true}).getByRole('listitem').first()).toContainText(/^P1.*\d+ stops? · (Soft|Medium|Hard|Intermediate|Wet)\+\d+ pts$/);
    await expect(held.getByRole('list',{name:"Constructors' movement",exact:true}).getByRole('listitem')).toHaveCount(11);
    await expect(held.locator('.own-team').first()).toBeVisible();
+   await expect(held.getByLabel('Recap',{exact:true})).toHaveText(/^.+ wins (by \d+\.\ds |by \d+ laps? )?from .+\. Your best: .+ in P\d+\.$/);
   }
   const closeRound=raceControl.getByRole('button',{name:'Close round',exact:true});await expect(closeRound).toBeEnabled();await expect(raceControl.getByRole('status')).toHaveText('Classification final');
   await expect(ferrari.getByRole('region',{name:'Race Control',exact:true})).toHaveCount(0);await expect(classification(ferrari).getByRole('status')).toHaveText('Waiting for the host to close the round.');
-  await expect(classification(tv).getByRole('heading',{name:/^Winner · /})).toBeVisible({timeout:120000});await neutral(tv);
+  await expect(classification(tv).getByRole('heading',{name:/^Winner · /})).toBeVisible({timeout:120000});await expect(classification(tv).getByLabel('Recap',{exact:true})).toHaveText(/^.+ wins (by \d+\.\ds |by \d+ laps? )?from .+\.$/);await expect(classification(tv).getByLabel('Recap',{exact:true})).not.toContainText('Your best');await neutral(tv);
   await page.screenshot({path:captures+'/s21-08-classification-host.png',fullPage:true});
 
   await closeRound.click();

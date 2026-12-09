@@ -56,7 +56,7 @@
    @if(qualifyingResult();as result){<app-phase-result-card [phase]="result.phase" [rows]="result.rows" [calls]="result.calls" />}
    @if(!tv&&!isHost()){<p role="status">Waiting for the host to start the race.</p>}
   </section>}@else if(qualifyingResult();as result){<app-phase-result-card [phase]="result.phase" [rows]="result.rows" [calls]="result.calls" />}
-  @if(classificationView();as held){<section class="held-result" aria-label="Classification"><p class="eyebrow">Classification</p><h2>Winner · {{held.winner.driverName}} · {{held.winner.teamName}}</h2>@if(held.fastest){<p>Fastest lap · {{held.fastest}}</p>}
+  @if(classificationView();as held){<section class="held-result" aria-label="Classification"><p class="eyebrow">Classification</p><h2>Winner · {{held.winner.driverName}} · {{held.winner.teamName}}</h2><p class="recap" aria-label="Recap">{{held.recap}}</p>@if(held.fastest){<p>Fastest lap · {{held.fastest}}</p>}
    <ol class="held-rows" aria-label="Points and strategies">@for(row of held.rows;track row.personId){<li [class.own-team]="row.own"><span>P{{row.position}}</span><strong>{{row.driverName}}</strong><span>{{row.teamName}}</span><span>{{row.strategy}}</span><span>{{row.points?'+'+row.points+' pts':''}}</span></li>}</ol>
    <h3>Constructors</h3><ol class="held-rows constructors" aria-label="Constructors' movement">@for(team of held.constructors;track team.teamId){<li [class.own-team]="team.own"><span>{{team.position}}</span><strong>{{team.teamName}}</strong><span>{{team.points}} pts</span><span>{{team.movement}}</span></li>}</ol>
    @if(!tv&&!isHost()){<p role="status">Waiting for the host to close the round.</p>}

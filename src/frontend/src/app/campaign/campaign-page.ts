@@ -184,7 +184,9 @@ export class CampaignPage {
   const earlier=season.results.filter(report=>report.eventId!==result.eventId),before=earlier.length?this.constructorOrder(earlier):null;
   const constructors=season.standings.constructors.map(standing=>{const was=before?.get(standing.id);return {teamId:standing.id,teamName:this.teamName(standing.id),position:standing.position,points:standing.points,own:own.has(standing.id),movement:was===undefined||was===standing.position?'–':was>standing.position?'up '+(was-standing.position):'down '+(standing.position-was)};});
   const fastest=rows.find(row=>row.fastest);
-  return {rows,constructors,winner:rows[0],fastest:fastest?fastest.driverName+' · '+fastest.teamName:null};
+  const gap=cars.get(2)?.gapToAhead,margin=gap?.kind==='time'?'by '+gap.seconds.toFixed(1)+'s ':gap?.kind==='laps'?'by '+gap.laps+(gap.laps===1?' lap ':' laps '):'',best=rows.find(row=>row.own);
+  const recap=rows.length<2?rows[0].driverName+' wins.':rows[0].driverName+' wins '+margin+'from '+rows[1].driverName+'.'+(best?' Your best: '+best.driverName+' in P'+best.position+'.':'');
+  return {rows,constructors,winner:rows[0],recap,fastest:fastest?fastest.driverName+' · '+fastest.teamName:null};
  }
  // Standings before this round, for the movement column; ties keep the calendar's team order.
  private constructorOrder(results:Result[]){
