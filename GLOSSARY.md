@@ -57,8 +57,12 @@ A Phase Timeline event, an incident or overtake involving a player's car, that h
 A host decision that moves the weekend to its next session: Start qualifying, Lights out, Close round or Start Round N. It is inactive until every human team is ready, and it names how many players it waits on.
 
 **AI Bailout**:
-The host's way through a Host Gate before every player is ready: AI completes the remaining teams' decisions, with disclosure, and then the gate proceeds.
+The host's way through a Host Gate or an open decision window before every player is ready: AI completes the remaining teams' decisions, with disclosure, and then the gate proceeds or the window closes. Accepted locks stay. Household lobbies show it as **AI finishes the rest**.
 _Avoid_: Force start
+
+**Decision window**:
+A qualifying session, starting-tyre choice or race phase that waits for every required human team to lock. It has no clock: only the last lock or the AI Bailout closes it.
+_Avoid_: Deadline, timeout
 
 **Race Control**:
 The host's strip on the Pit Wall that shows the open Host Gate, the AI Bailout, idle players to nudge and invitations. Only the host sees it; the TV never does.

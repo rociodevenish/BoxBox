@@ -97,7 +97,7 @@ The host returns to the Household lobby to Pause play, Resume play or Revoke con
 
 Refresh retrieves current membership, assignment, readiness and lifecycle revisions. Accepted locks remain final. Firebase retains browser authentication; the app retains the server device ID keyed by account/session and display name. Use distinct browser profiles for separate identities; named shared participants remain distinct player identities on one authorised tablet. Current permissions are checked on every command/private subscription. Public payloads exclude auth UIDs, email, private grants, seed and hidden simulation diagnostics. Open views expose only designated teams' legitimate observations.
 
-Recovery is in-process only: a server restart loses lobbies and races. An absent required player leaves play waiting. There are no decision deadlines, fallback choices, AI takeover, assistance or durable recovery. Production hosting/account management is outside this implementation. Local emulator token acceptance is restricted to Development with a demo project.
+Decision windows have no clock. An absent required player leaves the window open until that team locks, or until the host presses **AI finishes the rest** in Host controls (race) or on the qualifying display (qualifying and starting tyres). AI then chooses only for teams that have not locked, and the race display names those teams. Recovery is in-process only: a server restart loses lobbies and races. Production hosting/account management is outside this implementation. Local emulator token acceptance is restricted to Development with a demo project.
 
 ## Household playtest still pending
 

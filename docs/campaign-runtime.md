@@ -12,7 +12,7 @@ Unsupported or malformed records return an actionable conflict. They are not del
 
 A campaign weekend plays on one page, the Pit Wall at `/campaigns/{id}`, with a neutral TV view at `/campaigns/{id}/tv`. Preparation, qualifying (starting tyres included), race and shared host management routes redirect there for campaign lobbies; they still serve lobbies outside a campaign. The separate campaign TV page is gone.
 
-Campaign qualifying and race windows have no decision clock. A window closes when the last human team locks, or when the host uses the AI Bailout. Between sessions the server exposes one Host Gate on the campaign snapshot: `start-qualifying`, `lights-out` (grid held), `close-round` (classification held) or `start-round` (Develop break open). Start qualifying and Start Round N wait for every human team; Lights out and Close round are ready at once. The grid and the classification stay on every screen in Result mode until the host passes the gate.
+Qualifying, starting-tyre and race windows have no decision clock, in campaign and household lobbies. A window closes when the last human team locks, or when the host uses the AI Bailout. Between sessions the server exposes one Host Gate on the campaign snapshot: `start-qualifying`, `lights-out` (grid held), `close-round` (classification held) or `start-round` (Develop break open). Start qualifying and Start Round N wait for every human team; Lights out and Close round are ready at once. The grid and the classification stay on every screen in Result mode until the host passes the gate.
 
 ## Ownership and control across weekends
 
