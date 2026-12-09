@@ -55,7 +55,7 @@ public sealed partial class SessionCoordinator
     {
         var tyres=state.StartingTyres!;
         foreach(var team in lobby.RequiredTeams.Where(t=>!tyres.Locks.ContainsKey(t)))tyres.Locks[team]=tyres.Fallback[team];
-        CreateOpening(lobby,state,state.Grid!);
+        if(CampaignIdFor(lobby) is null)CreateOpening(lobby,state,state.Grid!);
         return state with{Lifecycle="grid-ready",Revision=state.Revision+1,Deadline=null,Wakeup=null,Remaining=null};
     }
     public QualifyingAck SubmitStartingTyres(string id,AuthIdentity identity,string deviceId,string teamId,StartingTyresCommand command)

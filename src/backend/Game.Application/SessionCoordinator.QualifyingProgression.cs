@@ -74,6 +74,23 @@ public sealed partial class SessionCoordinator
             await PublishQualifying(id);return snapshot;
         }finally{mutations.Release();}
     }
+    /// <summary>Campaign grids hold in Result mode until the host starts the race. Repeating it once the race exists is a no-op.</summary>
+    public async Task<QualifyingPublicSnapshot> LightsOut(string id,AuthIdentity identity)
+    {
+        await mutations.WaitAsync();try
+        {
+            QualifyingPublicSnapshot snapshot;
+            lock(gate)
+            {
+                var lobby=RequireLobby(id);RequireHost(lobby,identity);var state=ReadQualifying(lobby);
+                if(lobby.Race is not null)return ProjectQualifying(lobby,state);
+                if(state.Lifecycle!="grid-ready"||state.Grid is null)throw new SessionFault(SessionFailure.Conflict,"The grid is not set yet.");
+                CreateOpening(lobby,state,state.Grid);state=state with{Revision=state.Revision+1};
+                lobby.Revision++;WriteQualifying(lobby,state);Persist(id);snapshot=ProjectQualifying(lobby,state);
+            }
+            await PublishQualifying(id);return snapshot;
+        }finally{mutations.Release();}
+    }
     // Freeze automatic choices and per-player help before accepting a human lock.
     private QualifyingState OpenQualifyingStage(Lobby lobby,QualifyingState state)
     {

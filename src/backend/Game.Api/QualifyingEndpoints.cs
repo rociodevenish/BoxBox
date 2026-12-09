@@ -25,6 +25,11 @@ public static class QualifyingEndpoints
             var snapshot=await sessions.FinishQualifyingWindow(id,await auth.Verify(LobbyEndpoints.Token(request)),input);
             await NotifyRaceStart(hub,sessions,id,app.Logger);return snapshot;
         });
+        app.MapPost("/api/lobbies/{id}/qualifying/lights-out",async(string id,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>
+        {
+            var snapshot=await sessions.LightsOut(id,await auth.Verify(LobbyEndpoints.Token(request)));
+            await NotifyRaceStart(hub,sessions,id,app.Logger);return snapshot;
+        });
         app.MapGet("/api/lobbies/{id}/qualifying",(string id,SessionCoordinator sessions)=>sessions.QualifyingPublic(id));
         app.MapGet("/api/lobbies/{id}/phase-timeline",(string id,SessionCoordinator sessions)=>sessions.CurrentPhaseTimeline(id) is {} position?Results.Ok(position):Results.NotFound());
         app.MapGet("/api/lobbies/{id}/qualifying/teams/{teamId}",async(string id,string teamId,string deviceId,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>
@@ -46,7 +51,7 @@ public static class QualifyingEndpoints
             await sessions.PublishQualifying(id);await NotifyRaceStart(hub,sessions,id,app.Logger);return ack;
         });
     }
-    // Closing the last window without weather starts the race, and lobby screens switch streams only on a lobby snapshot.
+    // Lobby screens switch to the race stream only on a lobby snapshot.
     private static async Task NotifyRaceStart(IHubContext<RaceHub> hub,SessionCoordinator sessions,string id,ILogger logger)
     {
         var lobby=sessions.LobbyPublic(id);if(lobby.Lifecycle=="started")await LobbyEndpoints.Notify(hub,lobby,logger);

@@ -99,6 +99,7 @@ public sealed class CampaignDiscoveryTests
     var commit=await client.PostAsJsonAsync($"/api/campaigns/{id}/commit-result?deviceId={device}",new{});commit.EnsureSuccessStatusCode();
    }
    var summary=Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/campaigns"))!);Assert.Equal("season-complete",summary.GetProperty("lifecycle").GetString());
+   Assert.Null((await client.GetFromJsonAsync<CampaignSnapshot>($"/api/campaigns/{id}?deviceId={device}"))!.Gate);
    recordIds=new[]{"campaign-"+id,first,joined.Weekend.Lobby.SessionId};payloads=recordIds.Select(record=>durable.Read(record)!.Payload).ToArray();
   }
   // Arrange a real pre-index deployment: remove only newly introduced manifest metadata.

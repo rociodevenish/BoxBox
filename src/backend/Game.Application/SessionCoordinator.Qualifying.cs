@@ -116,7 +116,7 @@ public sealed partial class SessionCoordinator
                 var complete=state with{Input=input,Result=result,Results=results,Attempts=(state.Attempts??[]).Append(input).ToArray(),Grid=grid,Timeline=timeline};
                 return OpenStartingTyres(lobby,complete);
             }
-            if(grid is not null)CreateOpening(lobby,state,grid);
+            if(grid is not null&&CampaignIdFor(lobby) is null)CreateOpening(lobby,state,grid);
         return state with{Input=input,Result=result,Results=results,Attempts=(state.Attempts??[]).Append(input).ToArray(),Grid=grid,Timeline=timeline,
             Lifecycle=grid is null?"session-result":"grid-ready",Deadline=grid is null&&!state.Paused?due:null,
             Wakeup=grid is null&&!state.Paused?new(lobby.Id,Guid.NewGuid().ToString("N"),"qualifying-presentation",Stage(state),state.WindowRevision,due):null};

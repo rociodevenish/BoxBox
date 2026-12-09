@@ -5,6 +5,8 @@ using Game.Application;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 namespace Game.Api.Tests;
 
@@ -75,9 +77,62 @@ public sealed class HostGateTests
         Assert.Empty(hostNudges);
     }
 
+    [Fact]
+    public async Task Grid_holds_until_the_host_presses_lights_out()
+    {
+        var clock=new Clock();await using var server=Server(clock);
+        var room=await Started(server);var sessions=server.Services.GetRequiredService<SessionCoordinator>();
+        for(var i=0;i<40&&Qualifying(sessions,room.Weekend)!="grid-ready";i++){clock.Advance();await QualifyingBailout.FinishOpenWindow(room.Host,room.Weekend);await sessions.SweepWakeups();}
+        Assert.Equal("grid-ready",Qualifying(sessions,room.Weekend));
+
+        clock.Advance();await sessions.SweepWakeups();
+        Assert.Equal("qualifying",sessions.LobbyPublic(room.Weekend).Lifecycle);
+        var gate=(await Campaign(room.Guest,room.Id,room.GuestDevice)).Gate!;
+        Assert.Equal("lights-out",gate.Kind);
+        Assert.True(gate.Ready);
+
+        Assert.Equal(HttpStatusCode.Forbidden,(await room.Guest.PostAsJsonAsync($"/api/lobbies/{room.Weekend}/qualifying/lights-out",new{})).StatusCode);
+        var lights=await room.Host.PostAsJsonAsync($"/api/lobbies/{room.Weekend}/qualifying/lights-out",new{});
+        Assert.True(lights.IsSuccessStatusCode,await lights.Content.ReadAsStringAsync());
+        Assert.Equal("started",sessions.LobbyPublic(room.Weekend).Lifecycle);
+        Assert.Null((await Campaign(room.Host,room.Id,room.HostDevice)).Gate);
+        (await room.Host.PostAsJsonAsync($"/api/lobbies/{room.Weekend}/qualifying/lights-out",new{})).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Classification_holds_until_the_host_presses_close_round()
+    {
+        var clock=new Clock();await using var server=Server(clock);
+        var room=await Started(server);var sessions=server.Services.GetRequiredService<SessionCoordinator>();
+        for(var i=0;i<120&&!(sessions.LobbyPublic(room.Weekend).Lifecycle=="started"&&sessions.Public(room.Weekend).Lifecycle=="finished");i++)
+            {clock.Advance();await QualifyingBailout.FinishOpenWindow(room.Host,room.Weekend);await sessions.SweepWakeups();}
+        Assert.Equal("finished",sessions.Public(room.Weekend).Lifecycle);
+
+        var held=await Campaign(room.Guest,room.Id,room.GuestDevice);
+        Assert.Equal("event-result-committed",held.Lifecycle);
+        Assert.Equal("close-round",held.Gate!.Kind);
+        Assert.True(held.Gate.Ready);
+
+        Assert.Equal(HttpStatusCode.Forbidden,(await room.Guest.PostAsJsonAsync($"/api/campaigns/{room.Id}/next/prepare",new{})).StatusCode);
+        var closed=await room.Host.PostAsJsonAsync($"/api/campaigns/{room.Id}/next/prepare",new{});
+        Assert.True(closed.IsSuccessStatusCode,await closed.Content.ReadAsStringAsync());
+        var develop=await Campaign(room.Host,room.Id,room.HostDevice);
+        Assert.NotNull(develop.NextPreparation);
+        Assert.NotEqual("close-round",develop.Gate?.Kind);
+    }
+
     private sealed record Players(HttpClient Host,HttpClient Guest,string HostToken,string GuestToken,string Id,string Weekend,string HostDevice,string GuestDevice);
 
-    private static WebApplicationFactory<Program> Server()=>LobbyTests.Server().WithWebHostBuilder(b=>b.UseSetting("Wakeups:Mode","manual"));
+    private sealed class Clock:TimeProvider {private DateTimeOffset now=DateTimeOffset.Parse("2026-10-25T00:00:00Z");public override DateTimeOffset GetUtcNow()=>now;public void Advance()=>now=now.AddHours(1);}
+    private static WebApplicationFactory<Program> Server(Clock? clock=null)=>LobbyTests.Server().WithWebHostBuilder(b=>{b.UseSetting("Wakeups:Mode","manual");if(clock is not null)b.ConfigureServices(s=>s.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));});
+    private static string? Qualifying(SessionCoordinator sessions,string weekend)=>sessions.HasQualifying(weekend)?sessions.QualifyingPublic(weekend).Lifecycle:null;
+    private static async Task<Players> Started(WebApplicationFactory<Program> server)
+    {
+        var room=await Room(server);
+        await FinalReady(room.Host,room.Weekend,room.HostDevice,"team-01");await FinalReady(room.Guest,room.Weekend,room.GuestDevice,"team-02");
+        (await room.Host.PostAsJsonAsync($"/api/campaigns/{room.Id}/start",new CampaignStartInput(Guid.NewGuid().ToString()))).EnsureSuccessStatusCode();
+        return room;
+    }
 
     private static async Task<Players> Room(WebApplicationFactory<Program> server)
     {

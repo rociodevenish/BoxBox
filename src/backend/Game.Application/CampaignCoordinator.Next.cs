@@ -78,7 +78,14 @@ public sealed partial class CampaignCoordinator
   foreach(var team in weekends.PreparationPublic(sessionId).Readiness.Where(t=>!t.FinalReady))weekends.PrepareAbsentCampaignTeam(sessionId,identity,team.TeamId);
  }
  private HostGate? Gate(CampaignRecord record,string lifecycle,IReadOnlyList<PreparationReadiness> readiness,CampaignNextPreparation? next)=>
-  lifecycle=="event-preparation"?StartQualifying(readiness,false):next is not null&&!DevelopmentPending(record)?StartQualifying(next.Readiness,true):null;
+  lifecycle switch
+  {
+   "event-preparation"=>StartQualifying(readiness,false),
+   "active-weekend" when GridHeld(record.Calendar[record.EventIndex].SessionId)=>new("lights-out",true,[]),
+   "event-result-committed" when record.PreparationEventIndex is null&&record.EventIndex+1<record.Calendar.Length=>new("close-round",true,[],true),
+   _=>next is not null&&!DevelopmentPending(record)?StartQualifying(next.Readiness,true):null
+  };
+ private bool GridHeld(string weekend)=>weekends.HasQualifying(weekend)&&weekends.QualifyingPublic(weekend).Lifecycle=="grid-ready";
  private static HostGate StartQualifying(IReadOnlyList<PreparationReadiness> readiness,bool nextEvent)
  {
   var waiting=readiness.Where(t=>!t.FinalReady).Select(t=>t.TeamId).ToArray();
