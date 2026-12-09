@@ -13,7 +13,7 @@ async function joinAs(browser:Browser,origin:string,invitation:string,name:strin
 async function neutral(tv:Page){
  await expect(tv.getByRole('button')).toHaveCount(0);
  await expect(tv.locator('.own-team')).toHaveCount(0);
- for(const name of ['Campaign management','Your team','Your next step','Season credits','Campaign navigation'])await expect(tv.getByRole('region',{name,exact:true})).toHaveCount(0);
+ for(const name of ['Race Control','Campaign management','Your team','Your next step','Season credits','Campaign navigation'])await expect(tv.getByRole('region',{name,exact:true})).toHaveCount(0);
  await expect(tv.getByRole('navigation',{name:'Campaign navigation',exact:true})).toHaveCount(0);
  await expect(tv.getByRole('region',{name:/^Preparation workbench/})).toHaveCount(0);
  await expect(tv.getByText('Invite players',{exact:true})).toHaveCount(0);
@@ -25,7 +25,7 @@ test('TV view shows the shared Pit Wall beside a host and a player without the p
  await page.goto('/login?returnTo=%2Fcampaigns%2Fnew');await page.getByLabel('Your name',{exact:true}).fill('TV host');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Create account',exact:true}).click();
  await page.getByLabel('Campaign name').fill('Pit Wall TV');await page.getByRole('button',{name:'Create campaign',exact:true}).click();await page.getByRole('button',{name:'Claim McLaren',exact:true}).click();
  const campaign=page.url(),origin=new URL(campaign).origin,campaignId=new URL(campaign).pathname.split('/')[2];
- await page.getByText('Invite players',{exact:true}).click();const invitation=(await page.getByRole('link',{name:'Join link',exact:true}).getAttribute('href'))!;
+ const invite=page.getByRole('region',{name:'Race Control',exact:true}).locator('details.invite-players');if(await invite.getAttribute('open')===null)await invite.getByText('Invite players',{exact:true}).click();const invitation=(await invite.getByRole('link',{name:'Join link',exact:true}).getAttribute('href'))!;
  const ferrari=await joinAs(browser,origin,invitation,'Ferrari guest','Ferrari');
  const screen=await browser.newContext({baseURL:origin,viewport:{width:1920,height:1080}});const tv=await screen.newPage();
  const writes:string[]=[];tv.on('request',call=>{if(call.url().includes('/api/')&&call.method()!=='GET')writes.push(call.method()+' '+call.url());});
@@ -54,7 +54,7 @@ test('TV view shows the shared Pit Wall beside a host and a player without the p
   await ferrari.goto(campaign);await ferrari.getByRole('region',{name:'Preparation workbench · Ferrari',exact:true}).getByRole('button',{name:'Complete weekend preparation',exact:true}).click();
   await expect(headline(tv)).toHaveText('All teams locked');
 
-  await management.getByRole('button',{name:'Start weekend',exact:true}).click();
+  await page.getByRole('region',{name:'Race Control',exact:true}).getByRole('button',{name:'Start qualifying',exact:true}).click();
   for(const device of [page,ferrari,tv]){await expect(mode(device)).toHaveText('Live');await expect(current(device)).toHaveText('Q1');await expect(headline(device)).toHaveText('Waiting on McLaren and Ferrari');}
   await neutral(tv);
 

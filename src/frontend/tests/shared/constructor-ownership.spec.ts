@@ -44,15 +44,14 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
  await overview.getByRole('button',{name:'Claim McLaren',exact:true}).click();await expect(player.getByRole('article')).toHaveCount(0);
  const next=management.getByRole('region',{name:'Campaign next step',exact:true});await expect(next.getByRole('button',{name:'Begin event preparation',exact:true})).toBeVisible();
  await expect(page.getByRole('img',{name:'Autodromo Nazionale Monza circuit',exact:true})).toBeVisible();await expect(next.getByRole('link',{name:'Player and team settings',exact:true})).toHaveCount(0);
- await expect(page.getByRole('navigation',{name:'Campaign navigation'}).getByRole('link',{name:'Player and team settings',exact:true})).toBeVisible();
+ await expect(page.getByRole('navigation',{name:'Campaign navigation'}).getByRole('link',{name:'Player and team settings',exact:true})).toHaveCount(0);
  for(const width of [360,1920]){await page.setViewportSize({width,height:width===360?800:1080});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   const revoke=await player.getByRole('button',{name:'Revoke McLaren selection',exact:true}).boundingBox(),heading=await player.getByRole('heading',{name:'McLaren',exact:true}).boundingBox();expect(revoke!.x).toBeGreaterThan(heading!.x+heading!.width);expect(revoke!.y).toBeLessThanOrEqual(heading!.y);
   await player.screenshot({path:captures+'/selected-team-'+width+'.png'});await page.screenshot({path:captures+'/campaign-overview-'+width+'.png',fullPage:true});
  }
  await expect(player.getByRole('button',{name:'Begin event preparation',exact:true})).toHaveCount(0);
  await expect(management.getByRole('button',{name:/^Claim /})).toHaveCount(0);
- await page.getByRole('link',{name:'Player and team settings',exact:true}).click();await expect(page).toHaveURL(/\/shared\/manage\//);await expect(page.getByRole('heading',{name:'Campaign controls',exact:true})).toBeVisible();
- await page.reload();await expect(page).toHaveURL(/\/shared\/manage\//);await expect(page.getByRole('heading',{name:'Campaign controls',exact:true})).toBeVisible();await page.goto(campaign);
+ const weekend=await page.evaluate(()=>localStorage.getItem('campaign-weekend:'+location.pathname.split('/')[2]));await page.goto('/shared/manage/'+weekend);await expect(page).toHaveURL(campaign.split('#')[0]);await expect(page.getByRole('region',{name:'Race Control',exact:true})).toBeVisible();await page.goto(campaign);
  await page.getByRole('link',{name:'Event overview',exact:true}).click();await page.getByText('Invite players',{exact:true}).click();
  const people=page.getByRole('region',{name:'Event overview',exact:true});await expect(people.getByRole('article',{name:'McLaren lobby status',exact:true}).getByRole('img',{name:'Connected',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:/^Claim /})).toHaveCount(0);

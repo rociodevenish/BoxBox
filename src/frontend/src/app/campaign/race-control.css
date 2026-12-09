@@ -1,0 +1,6 @@
+:host{display:block}.race-control{margin:0 0 24px;padding:14px 16px;border:1px solid #c79a3a;border-radius:10px;background:#221d12}.eyebrow{margin:0 0 8px;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#e9c46a}
+.gate-row,.extras{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.extras{margin-top:10px}.gate-row p{margin:0}.gate{font-weight:700}.gate-status{color:#e7dcc3}
+button,a,summary{min-height:44px;box-sizing:border-box}button,a{display:inline-flex;align-items:center;justify-content:center}button{margin:0}p a{min-height:0;display:inline}
+.more{position:relative;margin-left:auto}.more summary{display:flex;align-items:center;padding:0 14px;border:1px solid #c79a3a;border-radius:6px;cursor:pointer}.more[open] .extras{flex-direction:column;align-items:stretch}
+.invite-players summary{display:flex;align-items:center;cursor:pointer}.invite-players p{margin:6px 0}
+@media(max-width:600px){.race-control{padding:10px 12px}.gate-row{display:grid;grid-template-columns:minmax(0,1fr) auto}.gate-status{grid-column:1 / -1;grid-row:2;font-size:.9rem}.more{margin:0}.more[open]{grid-column:1 / -1}.extras button{width:100%;white-space:normal}}

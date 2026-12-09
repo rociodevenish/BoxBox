@@ -18,7 +18,7 @@
   <a [href]="'/campaigns/'+season.campaignId+'/tv'" target="_blank" rel="noopener">TV display ↗</a>
   @if(season.lifecycle!=='season-complete'){<a [href]="'/campaigns/'+season.campaignId+'#event-overview'">Event overview</a>}
   <a [href]="'/campaigns/'+season.campaignId+'#campaign-calendar'">Calendar</a>
-  @if(season.lifecycle!=='season-complete'){<a [href]="'/campaigns/'+season.campaignId+'#constructor-choices'">My team</a>@if(isHost()){<a [href]="'/shared/manage/'+season.weekendId">Player and team settings</a>}}
+  @if(season.lifecycle!=='season-complete'){<a [href]="'/campaigns/'+season.campaignId+'#constructor-choices'">My team</a>}
   @if(season.results.length){<a [href]="'/campaigns/'+season.campaignId+'#campaign-standings'">{{season.lifecycle==='season-complete'?'Final standings and results':'Standings and results'}}</a>}
  </nav>}
  @if(pitWall();as wall){<section class="circuit-header" aria-label="Circuit header">
@@ -30,6 +30,8 @@
   <p class="mode" [attr.data-mode]="wall.mode" role="status" aria-label="Mode">{{wall.mode}}</p>
   <ol class="weekend-tracker" aria-label="Weekend tracker">@for(step of weekendSteps;track step;let i=$index){<li [class.done]="i<wall.step" [class.current]="i===wall.step" [attr.aria-current]="i===wall.step?'step':null">{{i===wall.step?wall.detail:step}}@if(i!==wall.step){<span class="visually-hidden">{{wall.step>i?', done':', to come'}}</span>}</li>}</ol>
  </section>}
+ @if(campaign();as season){@if(!tv&&isHost()&&season.lifecycle!=='season-complete'){<app-race-control [gate]="raceControlGate()" [idle]="idleTeams()" [invite]="lobbyInfo()" [busy]="busy()" (proceed)="passGate()" (bailout)="passGate(true)" (nudge)="nudge($event)" />}}
+ @if(!tv&&nudged()){<p class="nudge" role="alert">The host is waiting on {{nudged()}}. <button type="button" (click)="nudged.set('')">Dismiss</button></p>}
  @if(error()){<p role="alert">{{error()}}</p>}
  @if(ready()&&!campaign()&&(!user()||user()?.isAnonymous)){<p>Sign in with your permanent account to create a campaign.</p><a href="/login?returnTo=%2Fcampaigns%2Fnew">Sign in</a>}
  @if(user()&&!user()?.isAnonymous&&!campaign()){
@@ -159,7 +161,7 @@
   </div><div class="stage-side">
   @if(currentStage()==='preparation'){<section class="side-standings" aria-label="Constructors' standings"><h2>Constructors' standings</h2><ol>@for(row of constructorStandings();track row.id){<li [class.own-team]="row.id===myConstructor()?.teamId"><span>{{row.position}}</span><strong>{{teamName(row.id)}}</strong><span>{{row.points}} pts</span></li>}</ol></section>}
   @if(season.lifecycle!=='season-complete'){
-  <section id="event-overview" aria-label="Event overview"><div class="stage-heading"><h2>Paddock board</h2>@if(tv?null:lobbyInfo();as lobby){<details class="invite-players"><summary>Invite players</summary><p>Join code · <strong>{{lobby.joinCode}}</strong></p><a [href]="lobby.joinUrl">Join link</a></details>}</div>
+  <section id="event-overview" aria-label="Event overview"><div class="stage-heading"><h2>Paddock board</h2>@if(tv||isHost()?null:lobbyInfo();as lobby){<details class="invite-players"><summary>Invite players</summary><p>Join code · <strong>{{lobby.joinCode}}</strong></p><a [href]="lobby.joinUrl">Join link</a></details>}</div>
    <div class="lobby-teams">@for(team of paddockTeams(season.teams);track team.teamId){<article [class.own-team]="team.teamId===myConstructor()?.teamId" [attr.aria-label]="team.constructorName+' lobby status'"><div class="team-progress"><h3>{{team.constructorName}}</h3><div class="team-player">@if(teamClaim(team.teamId);as claim){<span class="connection-light" [class.online]="!!claim.playerId&&playerConnected(claim.playerId)" [class.offline]="!!claim.playerId&&!playerConnected(claim.playerId)&&lobbyConnection()==='Connected'" role="img" [attr.aria-label]="!claim.playerId?'No player assigned':playerConnected(claim.playerId)?'Connected':lobbyConnection()==='Connected'?'Offline':'Connection unknown'"></span>@if(!claim.playerId){<span>No Player Assigned</span>}@else{<span>{{claim.claimantName}}</span>}@if(claim.playerId&&!claim.approved){<small>Awaiting host approval</small>}@if(!claim.playerId&&claim.lastUsedBy){<small>Last used by {{claim.lastUsedBy}}</small>}}</div>@if(paddockStatus(team.teamId);as status){<p class="team-status" [class]="'team-status '+status.tone">{{status.label}}</p>}</div><p class="team-stage" [class.ready]="teamStageTone(team.teamId)==='ready'" [class.in-progress]="teamStageTone(team.teamId)==='progress'">{{teamStage(team.teamId)}}</p><div class="team-roster" aria-label="Roster">@if(!season.acquisition||season.acquisition.allRostersReady){@for(driver of team.drivers;track driver.personId){<p class="roster-driver"><img class="portrait" [src]="portrait(driver.personId)" alt="" (error)="$any($event.target).hidden=true">{{driver.name}}</p>}}@else{<p>Roster selection in progress</p>}</div>@if(teamClaim(team.teamId);as claim){@if(!tv&&!claim.playerId&&!myConstructor()){<button type="button" class="claim-constructor" [attr.aria-label]="'Claim '+team.constructorName" [disabled]="!canClaimConstructor(claim)" (click)="claimConstructor(claim)">Claim</button>}}</article>}</div>
    @if(unassignedPlayers().length){<div class="unassigned-players" role="region" aria-label="Unassigned players"><h3>Unassigned players</h3>@for(player of unassignedPlayers();track player.playerId){<p><span class="connection-light online" role="img" aria-label="Connected"></span>{{player.name}}</p>}</div>}
   @if(isHost()){
@@ -172,17 +174,14 @@
     @if(season.lifecycle==='acquiring'&&season.acquisition&&!season.acquisition.automaticEnabled){<p>Claim and assign human teams before activating automatic picks.</p><button (click)="activatePersonnel()" [disabled]="busy()">Host: activate AI and pick deadlines</button>}
     @if(season.lifecycle==='constructing'){<p>Build untouched unclaimed teams automatically using the cheapest legal car and their drivers’ compatibility. Manual drafts and confirmed cars are preserved; there is no deadline.</p><button (click)="automaticConstruction()" [disabled]="busy()">{{pendingAutomaticConstruction()?'Retry automatic construction':'Build untouched unclaimed teams automatically'}}</button>}
     @if(season.lifecycle==='event-preparation'){
-     <p>Review team readiness. You can record disclosed AI preparation for absent players without changing ownership or existing practice.</p>
-     @for(team of season.readiness;track team.teamId){@if(!team.finalReady){<button (click)="prepareAbsent(team.teamId)" [disabled]="busy()">Host: use disclosed AI preparation for {{teamName(team.teamId)}}</button>}}
-     <button (click)="begin()" [disabled]="busy()||!season.canStart">Start weekend</button>
+     <p>Start qualifying from Race Control when every player is Final-Ready, or let AI finish preparation for the rest.</p>
     }
     @if(season.lifecycle==='event-result-committed'&&season.eventIndex+1<season.calendar.length&&!season.nextPreparation){<p>{{season.calendar.length-season.eventIndex-1}} {{season.calendar.length-season.eventIndex-1===1?'event':'events'}} remaining · Next: {{season.calendar[season.eventIndex+1].trackName}}</p><button (click)="prepareNext()" [disabled]="busy()">Open next-event preparation</button>}
     @if(season.development;as development){@if(development.status==='open'){<p>Automatic development applies only to untouched unclaimed teams. Closing development saves missing assigned teams’ credits; practice stays closed until outcomes are saved.</p><button (click)="automaticDevelopment()" [disabled]="busy()">Host: use development policy for untouched unclaimed teams</button><button (click)="finishDevelopment()" [disabled]="busy()">{{development.canClose?'Host: close development':'Host: close development · Save for missing teams'}}</button>}}
     @if(season.nextPreparation;as next){
-     @for(team of next.readiness;track team.teamId){@if(!team.finalReady){<button (click)="prepareAbsent(team.teamId,true)" [disabled]="busy()">Host: use disclosed AI preparation for {{teamName(team.teamId)}}</button>}}
-     <button (click)="startNext()" [disabled]="busy()||!next.canStart">Start weekend</button>
+     @if(season.development?.status!=='open'){<p>Start qualifying at {{next.trackName}} from Race Control.</p>}
     }
-    @if(season.lifecycle==='active-weekend'){<p>The weekend is active. Use player and team settings for event controls.</p>}
+    @if(season.lifecycle==='active-weekend'){<p>The weekend is active.</p>}
     @if(season.lifecycle==='season-complete'){<p>The season is complete. Results and championship history remain available below.</p>}
     </div>
    </section>

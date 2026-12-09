@@ -43,6 +43,13 @@ A team's confirmed preparation awaiting the start of qualifying. Its readiness i
 **Qualifying Lock**:
 The moment qualifying begins and every team's Weekend Setup and selected Race Package become fixed for the weekend.
 
+**Host Gate**:
+A host decision that moves the weekend to its next session, such as Start qualifying. It is inactive until every human team is ready, and it names how many players it waits on.
+
+**AI Bailout**:
+The host's way through a Host Gate before every player is ready: AI completes the remaining teams' decisions, with disclosure, and then the gate proceeds.
+_Avoid_: Force start
+
 **Driver Preference**:
 A compatibility trait describing how a driver likes the car to behave. Adaptability moderates the effect of a mismatch.
 _Avoid_: Rating, Aggression
