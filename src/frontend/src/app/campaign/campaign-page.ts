@@ -138,7 +138,7 @@ export class CampaignPage {
   const own=this.myConstructor()?.teamId;return {headline,rows:snapshot.teams.map(team=>({...team,own:team.teamId===own}))};
  }
  qualifyingDocks(){const qualifying=this.qualifyingProgress();if(this.tv||this.raceProgress()||!qualifying||!['awaiting-decisions','starting-tyres'].includes(qualifying.lifecycle)||!this.user()||!this.device)return [];return this.controlledTeams().filter(id=>qualifying.teams.some(team=>team.teamId===id)).map(teamId=>({sessionId:qualifying.sessionId,teamId,device:this.device}));}
- qualifyingStalled(){const qualifying=this.qualifyingProgress();return !this.raceProgress()&&qualifying?.lifecycle==='awaiting-decisions'&&!qualifying.paused&&!!this.awaiting()?.waitingOn.length;}
+ qualifyingStalled(){const qualifying=this.qualifyingProgress();return !this.raceProgress()&&(qualifying?.lifecycle==='awaiting-decisions'||qualifying?.lifecycle==='starting-tyres')&&!qualifying.paused&&!!this.awaiting()?.waitingOn.length;}
  async finishQualifying(){const qualifying=this.qualifyingProgress();if(!qualifying)return;await this.run(async()=>{await this.request('/api/lobbies/'+qualifying.sessionId+'/qualifying/finish',{commandId:crypto.randomUUID(),phase:Number(qualifying.session.slice(1)),windowRevision:qualifying.windowRevision});});}
  raceDocks(){const race=this.raceProgress();if(this.tv||!race||race.lifecycle!=='awaiting-decisions'||!this.user()||!this.device)return [];return this.controlledTeams().filter(id=>race.readiness?.some(team=>team.teamId===id)).map(teamId=>({sessionId:race.sessionId,teamId,device:this.device}));}
  raceStalled(){const race=this.raceProgress();return race?.lifecycle==='awaiting-decisions'&&!race.paused&&!!this.awaiting()?.waitingOn.length;}

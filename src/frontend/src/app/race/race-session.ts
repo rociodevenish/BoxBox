@@ -17,10 +17,6 @@ export interface PublicState {
     opening?:import("../opening/opening-handoff").OpeningOutcome|null;
     controlStatus?:TeamControlStatus[];
     paused?:boolean;
-    decisionDeadlineUtc?:string|null;
-    pausedRemainingSeconds?:number|null;
-    serverTimeUtc?:string;
-    timingPolicy?:{effectiveSeconds:number;timeoutPolicy:string}|null;
     decisionSources?:{teamId:string;source:string}[];
     readiness: {teamId:string;locked:boolean}[] | null;
     sessionId: string;
@@ -137,11 +133,7 @@ export class RaceSession {
     private householdDevice = "";
     private householdUser?: import("firebase/auth").User;
     readonly created = signal<Created | null>(null);
-    readonly remainingDecisionSeconds=signal<number|null>(null);
-    private serverClockOffset=0;
-    private countdown=setInterval(()=>this.updateCountdown(),250);
-    private updateCountdown(){const state=this.publicState();this.remainingDecisionSeconds.set(state?.pausedRemainingSeconds??(state?.decisionDeadlineUtc?Math.max(0,Math.ceil((Date.parse(state.decisionDeadlineUtc)-Date.now()-this.serverClockOffset)/1000)):null));}
-    decisionCountdown(){const seconds=this.remainingDecisionSeconds();return seconds===null?'':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
+    aiFilled(){return (this.publicState()?.decisionSources??[]).filter(source=>source.source==='timeout-ai').map(source=>source.teamId);}
     publicTeamName(teamId:string){return 'Team '+teamId.replace('team-','');}
     readonly publicState = signal<PublicState | null>(null);
     readonly team = signal<TeamState | null>(null);
@@ -249,8 +241,8 @@ export class RaceSession {
     private acceptPublic(state: PublicState) {
         if (state.sessionId !== this.id || state.revision <= (this.publicState()?.revision ?? -1))
             return;
-        if(state.serverTimeUtc)this.serverClockOffset=Date.parse(state.serverTimeUtc)-Date.now();
-        this.publicState.set(state);this.updateCountdown();
+
+        this.publicState.set(state);
         if(this.sharedTablet && !this.activePrivate())this.selectNextTeam();
     }
     private acceptTeam(state: TeamState) {
@@ -276,7 +268,7 @@ export class RaceSession {
         const newlyLocked = previous && !previous.confirmedPlan && (state.confirmedPlan || state.phase!==previous.phase);
         if(this.sharedTablet && (newlyLocked || submitted && state.phase!==submitted.phase))void this.passTablet(false);
     }
-    private canSubmit() { return this.team()?.cars.some(car=>!['retired','finished'].includes(car.safetyCar?.status??'')) && (!this.team()?.controlStatus || this.team()?.controlStatus?.mode==='Human') && (!!this.pending() || this.remainingDecisionSeconds()!==0) && !this.busy() && !this.acknowledged() && this.connectionState() === 'connected' && this.team()?.lifecycle === 'awaiting-decisions' && !this.team()?.confirmedPlan; }
+    private canSubmit() { return this.team()?.cars.some(car=>!['retired','finished'].includes(car.safetyCar?.status??'')) && (!this.team()?.controlStatus || this.team()?.controlStatus?.mode==='Human') && !this.busy() && !this.acknowledged() && this.connectionState() === 'connected' && this.team()?.lifecycle === 'awaiting-decisions' && !this.team()?.confirmedPlan; }
     editable() { return this.canSubmit() && !this.pending(); }
     canRetry() { return this.canSubmit() && !!this.pending(); }
     async restart() {
@@ -400,5 +392,5 @@ export class RaceSession {
     }
     private connectionFailure(error: unknown) { this.fail(error); this.connectionState.set(this.error().includes('unavailable') || this.error().includes('capability') ? 'unavailable' : 'disconnected'); }
     private fail(error: unknown) { this.error.set(error instanceof Error ? error.message : 'Unable to connect. Create a fresh session if the server restarted.'); }
-    dispose() { clearInterval(this.countdown); const connection = this.connection; this.connection = undefined; void connection?.stop(); }
+    dispose() { const connection = this.connection; this.connection = undefined; void connection?.stop(); }
 }

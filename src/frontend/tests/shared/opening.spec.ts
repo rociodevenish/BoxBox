@@ -48,7 +48,7 @@ test('Automatic opening preserves the final grid and reaches the first race deci
  const opening=page.getByRole('region',{name:'Automatic race opening',exact:true});
  await expect(opening.getByRole('heading',{name:'Opening lap confirmed',exact:true})).toBeVisible();
  await expect(opening.locator('.gains li')).toHaveCount(22);
- const before=await(await page.request.get('/api/sessions/'+id)).json();expect(before.leaderLap).toBe(1);expect(before.phase).toBe(0);expect(before.decisionDeadlineUtc).toBeNull();
+ const before=await(await page.request.get('/api/sessions/'+id)).json();expect(before.leaderLap).toBe(1);expect(before.phase).toBe(0);expect(before.decisionDeadlineUtc).toBeUndefined();
  expect(before.opening.cars).toHaveLength(22);expect(before.classification.some((car:{completedLaps:number;progress:number})=>car.completedLaps===0&&car.progress>0&&car.progress<1)).toBeTruthy();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
  await opening.screenshot({path:evidence+'/phone-opening.png'});
@@ -58,7 +58,7 @@ test('Automatic opening preserves the final grid and reaches the first race deci
  await expect(page.getByText('Decisions for the next 5 laps',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Approve Plan',exact:true})).toBeEnabled();
  await expect(page.getByText('Lap 1 / 6',{exact:true})).toBeVisible();
- const first=await(await page.request.get('/api/sessions/'+id)).json();expect(first.classification).toEqual(before.classification);expect(first.raceTime).toBe(before.raceTime);expect(first.phase).toBe(0);expect(first.decisionDeadlineUtc).not.toBeNull();
+ const first=await(await page.request.get('/api/sessions/'+id)).json();expect(first.classification).toEqual(before.classification);expect(first.raceTime).toBe(before.raceTime);expect(first.phase).toBe(0);expect(first.decisionDeadlineUtc).toBeUndefined();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);await page.screenshot({path:evidence+'/phone-first-window.png',fullPage:true});
  await display.goto('/race/display/'+id);await expect(display.getByRole('status').filter({hasText:'Awaiting decisions'})).toBeVisible();const raceRows=display.locator('app-timing-tower tbody tr');await expect(raceRows).toHaveCount(22);expect(await raceRows.locator('.full-name').allTextContents()).toEqual(first.classification.map((car:{name:string})=>car.name));expect(await raceRows.locator('.position').allTextContents()).toEqual(first.classification.map((car:{position:number})=>String(car.position)));const lastRaceRow=await raceRows.last().boundingBox();expect(lastRaceRow!.y+lastRaceRow!.height).toBeLessThanOrEqual(1080);await display.screenshot({path:evidence+'/public-first-window.png'});
  await display.close();
