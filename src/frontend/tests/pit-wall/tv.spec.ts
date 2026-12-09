@@ -74,5 +74,5 @@ test('TV view shows the shared Pit Wall beside a host and a player without the p
   await tv.reload();await expect(mode(tv)).toHaveText(/Live|Result/);await neutral(tv);
   await tv.setViewportSize({width:360,height:800});expect(await tv.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   expect(writes).toEqual([]);
- }finally{await screen.close();await ferrari.context().close();}
+ }finally{for(const device of [page,tv])await device.unrouteAll({behavior:'ignoreErrors'});await screen.close();await ferrari.context().close();}
 });
