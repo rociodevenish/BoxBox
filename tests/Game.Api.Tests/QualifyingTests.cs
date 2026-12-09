@@ -147,7 +147,7 @@ public sealed partial class QualifyingTests
                     var stale=new WakeupInput(id,presentation.Generation,presentation.Phase,presentation.WindowRevision);
                     Assert.True((await coordinator.DeliverQualifyingWakeup(stale)).Paused);
                     (await client.PostAsJsonAsync($"/api/lobbies/{id}/resume",new{})).EnsureSuccessStatusCode();
-                    var resumed=wakeups.Items.Last(w=>w.SessionId==id);clock.Advance(8);
+                    var resumed=wakeups.Items.Last(w=>w.SessionId==id);clock.Advance((int)Math.Ceiling((resumed.DueUtc-clock.GetUtcNow()).TotalSeconds));
                     await coordinator.DeliverQualifyingWakeup(new(id,resumed.Generation,resumed.Phase,resumed.WindowRevision));
                     var savedStage=await client.GetStringAsync(root);await coordinator.DeliverQualifyingWakeup(stale);
                     await coordinator.DeliverQualifyingWakeup(new(id,resumed.Generation,resumed.Phase,resumed.WindowRevision));

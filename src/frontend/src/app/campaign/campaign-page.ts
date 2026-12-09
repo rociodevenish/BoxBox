@@ -2,6 +2,7 @@ import {UserNavigation} from '../ui/user-navigation';
 import {ContentCard} from '../ui/content-card';
 import {PreparationWorkbench} from './preparation-workbench';
 import {RaceControl,RaceControlGate} from './race-control';
+import {PhaseTimelineView,type PhaseTimeline} from '../ui/phase-timeline';
 import {ContentCardViewModel,PersonnelPresentation,FrozenDriver,CardImage,personnelCard,imageUrl,attributeLabel,legacyCircuitImage,circuitCountry} from '../ui/content-card.model';
 import portraits from '../../../public/portraits/manifest.json';
 import {Component,signal} from '@angular/core';
@@ -17,7 +18,7 @@ interface Standing {id:string;position:number;points:number}
 interface Weather {rainIntensity:number;wetness:number}
 interface CircuitBrief {sessionId:string;circuit:{name:string;demands:Record<string,number>};weather?:Weather|null;laps?:number}
 interface PreparationReadiness {sessionId:string;revision:number;lifecycle:string;readiness:Campaign['readiness'];circuit?:CircuitBrief['circuit'];weather?:Weather|null;laps?:number}
-interface QualifyingProgress {sessionId:string;revision:number;session:string;lifecycle:string;teams:{teamId:string;locked:boolean}[];weather?:Weather|null}
+interface QualifyingProgress {sessionId:string;revision:number;session:string;lifecycle:string;teams:{teamId:string;locked:boolean}[];weather?:Weather|null;timeline?:PhaseTimeline|null}
 interface RaceProgress {sessionId:string;revision:number;phase:number;lifecycle:string;readiness:{teamId:string;locked:boolean}[]|null;leaderLap:number;totalLaps:number;weather?:Weather|null}
 interface AwaitingTeam {teamId:string;constructorName:string;step:string;status:'Locked'|'Deciding'|'Idle';idleSeconds:number;idleSinceUtc:string|null}
 interface Awaiting {sessionId:string;revision:number;stage:string;waitingOn:string[];teams:AwaitingTeam[]}
@@ -40,7 +41,7 @@ interface ConstructionOption {id:string;name:string;cost:number;summary:string;m
 interface ConstructionRecommendation {version:string;optionIds:string[];cost:number;remainingCredits:number;explanation:string;affordableAlternatives:number}
 interface ConstructionTeam {recommendation?:ConstructionRecommendation|null;confirmed:{id:string;cost:number;finalRevision:number;commandId:string}|null;teamId:string;catalogue:{version:string;sourceVersion:string;mappingVersion:string;categories:{id:string;label:string;options:ConstructionOption[]}[]};draft:{revision:number;optionIds:string[]};preview:{cost:number;balance:number;remainingCredits:number;affordable:boolean;ratings:Record<string,number>;groups:Record<string,number>;driverFits:{driverId:string;name:string;compatibility:number;description:string}[];tracks:{trackId:string;name:string;strengths:string[];compromises:string[];demandSummary:string}[];explanation:string}}
 interface Joined {campaign:Campaign;weekend:{lobby:ConstructorLobby;membership:{deviceId:string;playerId:string;isHost:boolean}}}
-@Component({selector:'app-campaign-page',imports:[UserNavigation,ContentCard,PreparationWorkbench,RaceControl],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
+@Component({selector:'app-campaign-page',imports:[UserNavigation,ContentCard,PreparationWorkbench,RaceControl,PhaseTimelineView],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
 export class CampaignPage {
  readonly constructorClaims=signal<ConstructorClaim[]>([]);readonly ownPlayer=signal('');readonly isHost=signal(false);readonly lobbyLifecycle=signal('lobby');readonly lobbyConnection=signal('Connecting');
  readonly qualifyingProgress=signal<QualifyingProgress|null>(null);readonly raceProgress=signal<RaceProgress|null>(null);

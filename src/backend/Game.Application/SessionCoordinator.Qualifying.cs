@@ -18,7 +18,8 @@ public sealed partial class SessionCoordinator
         string Lifecycle="awaiting-decisions",bool Paused=false,double? Remaining=null,QualifyingResult? Result=null,QualifyingAttemptInput[]? Attempts=null,QualifyingResult[]? Results=null,QualifyingRank[]? Grid=null,Dictionary<string,DueTransitionInput>? ContinueCommands=null,Dictionary<string,RecordedQualifyingAdvice>? Assistance=null,
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] StartingTyreState? StartingTyres=null,
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Dictionary<string,QualifyingDraft>? Drafts=null,
-        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Dictionary<string,AcceptedQualifyingDraft>? DraftCommands=null);
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Dictionary<string,AcceptedQualifyingDraft>? DraftCommands=null,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] PhaseTimeline? Timeline=null);
 
     public StartQualifyingAck StartQualifying(string id,AuthIdentity identity,StartQualifyingCommand command)
     {
@@ -110,15 +111,16 @@ public sealed partial class SessionCoordinator
     {
         var input=state.Input with{Choices=state.Locks.OrderBy(p=>p.Key,StringComparer.Ordinal).SelectMany(p=>p.Value.Choices).ToArray()};
         var result=Qualifying.Resolve(input);var results=(state.Results??[]).Append(result).ToArray();
-        var due=clock.GetUtcNow().AddSeconds(PresentationSeconds);
+        var timeline=QualifyingTimeline(lobby,state with{Input=input},result,clock.GetUtcNow());
+        var due=timeline.EndsAtUtc.AddSeconds(PresentationSeconds);
         var grid=state.Session=="Q3"?Qualifying.Grid(results):null;
         if(grid is not null&&input.Conditions is not null)
             {
-                var complete=state with{Input=input,Result=result,Results=results,Attempts=(state.Attempts??[]).Append(input).ToArray(),Grid=grid};
+                var complete=state with{Input=input,Result=result,Results=results,Attempts=(state.Attempts??[]).Append(input).ToArray(),Grid=grid,Timeline=timeline};
                 return OpenStartingTyres(lobby,complete);
             }
             if(grid is not null)CreateOpening(lobby,state,grid);
-        return state with{Input=input,Result=result,Results=results,Attempts=(state.Attempts??[]).Append(input).ToArray(),Grid=grid,
+        return state with{Input=input,Result=result,Results=results,Attempts=(state.Attempts??[]).Append(input).ToArray(),Grid=grid,Timeline=timeline,
             Lifecycle=grid is null?"session-result":"grid-ready",Deadline=grid is null&&!state.Paused?due:null,
             Wakeup=grid is null&&!state.Paused?new(lobby.Id,Guid.NewGuid().ToString("N"),"qualifying-presentation",Stage(state),state.WindowRevision,due):null};
     }
@@ -156,14 +158,14 @@ public sealed partial class SessionCoordinator
         .Select(c=>new QualifyingDriver(c.Source.EntryId,c.Source.Driver.Id,c.Source.Driver.Name,c.Source.Driver.Slug,c.Source.TeamId,c.Source.Driver.Presentation?.Image)).ToArray();
     private static QualifyingDriver[] QualifyingDrivers(QualifyingState state)=>state.Input.Weekends.SelectMany(w=>w.Cars).Where(c=>state.Input.PreSessionOrder.Contains(c.Source.EntryId))
         .Select(c=>new QualifyingDriver(c.Source.EntryId,c.Source.Driver.Id,c.Source.Driver.Name,c.Source.Driver.Slug,c.Source.TeamId,c.Source.Driver.Presentation?.Image)).ToArray();
-    private static QualifyingPublicSnapshot ProjectQualifying(Lobby lobby,QualifyingState state)
+    private QualifyingPublicSnapshot ProjectQualifying(Lobby lobby,QualifyingState state)
     {
         var circuit=state.Input.Weekends[0].Source.Circuit;
         return new(lobby.Id,state.Revision,state.Session,state.Lifecycle,state.Paused,circuit.Id,circuit.Name,circuit.Slug,AllQualifyingDrivers(state),
             state.Input.Weekends.Select(w=>w.Cars[0].Source.TeamId).Where(team=>state.StartingTyres is not null||QualifyingDrivers(state).Any(d=>d.TeamId==team)).Select(team=>new QualifyingTeamStatus(team,state.StartingTyres is {} tyres?tyres.Locks.ContainsKey(team):state.Locks.ContainsKey(team),state.StartingTyres is {} start?start.Locks.GetValueOrDefault(team)?.Source:state.Locks.GetValueOrDefault(team)?.Source)).ToArray(),
             state.Result,state.Lifecycle is "awaiting-decisions" or "starting-tyres"?state.Deadline:null,state.TimingPolicy,state.Input.Rules.Version,state.Input.Rules.Retain,state.StartingTyres is null?state.TimingPolicy.TimeoutPolicy:StartingTyreDisclosure,state.Results??[],state.Grid??[],state.WindowRevision,state.Lifecycle=="session-result"?state.Deadline:null,
             state.StartingTyres?.Observed??state.Input.Conditions?.Observed,state.Input.Conditions,state.StartingTyres is null?null:true,
-            state.StartingTyres is null?null:Enum.GetNames<TyreCompound>(),state.StartingTyres?.Observed is {} observed?StartingSuitability(observed):null,circuit.Image);
+            state.StartingTyres is null?null:Enum.GetNames<TyreCompound>(),state.StartingTyres?.Observed is {} observed?StartingSuitability(observed):null,circuit.Image,state.Timeline?.Public(clock.GetUtcNow()));
     }
     private static QualifyingTeamSnapshot ProjectQualifyingTeam(Lobby lobby,QualifyingState state,string team,Assignment assignment,bool includeDraft=false)=>state.StartingTyres is not null?ProjectStartingTyreTeam(lobby,state,team,assignment):new(lobby.Id,team,state.WindowRevision,assignment.Revision,state.Session,
         state.Lifecycle,state.Locks.ContainsKey(team),QualifyingDrivers(state).Where(c=>c.TeamId==team).ToArray(),state.Locks.GetValueOrDefault(team)?.Choices,ProjectQualifyingAdvice(state,team),state.Locks.GetValueOrDefault(team)?.Source,state.Locks.GetValueOrDefault(team)?.PolicyVersion,Forecast:QualifyingForecast(state,team),DraftChoices:includeDraft?CurrentQualifyingDraft(state,team)?.Choices:null,DraftRevision:includeDraft?CurrentQualifyingDraft(state,team)?.Revision??0:0);

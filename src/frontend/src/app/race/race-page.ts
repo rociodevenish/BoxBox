@@ -13,7 +13,7 @@ import { PublicPhaseResult, PublicRaceEvent } from '../ui/results/public-phase-r
 @Component({ selector: 'app-race-page', imports: [UserNavigation,TwoCarController, PhaseResult, RaceEvent], templateUrl: './race-page.html', styleUrl: './race-page.css' })
 export class RacePage extends RaceSession {
     readonly gapReference = signal<'leader' | 'ahead'>('ahead');
-    readonly playbackSeconds = signal(3);
+    private readonly playbackSeconds = 3;
     readonly playing = signal(false);
     readonly revealingOutcome = signal(false);
     readonly shownEvents = signal(0);
@@ -36,7 +36,7 @@ export class RacePage extends RaceSession {
                 if (this.cursor !== state.presentation.cursor) {
                     this.cursor = state.presentation.cursor;
                     this.beforeResult = this.lastSettled ?? state;
-                    if (this.lastSettled) {this.revealingOutcome.set(this.mode==='controller'); this.playFeedback('initial');} else {this.beginSample('recovered');this.skipPlayback('recovered');}
+                    if (this.lastSettled) {this.revealingOutcome.set(this.mode==='controller'); this.playFeedback('initial');} else {this.beginSample('recovered');this.completePlayback('recovered');}
                 }
             } else {
                 this.finishSample('new-window');
@@ -49,7 +49,6 @@ export class RacePage extends RaceSession {
     ngOnDestroy() { this.clearPlayback(); this.dispose(); }
     incidentName(value:string){return value.replace(/([a-z])([A-Z])/g,'$1 $2');}
     lifecycleLabel(value: string | undefined) { return value === 'safety-car-ready' ? 'Safety Car choices locked' : value === 'paused-decisions' ? 'Play paused · waiting for host resume' : value === 'awaiting-decisions' ? 'Awaiting decisions' : value === 'resolving' ? 'Resolving play…' : value === 'phase-result' ? 'Resolving play…' : value === 'finished' ? 'Finish confirmed' : 'Loading race'; }
-    setPlaybackSeconds(value: string) { const seconds = Number(value); this.playbackSeconds.set(Number.isFinite(seconds) ? Math.min(10, Math.max(0, seconds)) : 3); }
     playFeedback(kind = 'replay') {
         this.finishSample('new-window');
         this.clearPlayback();
@@ -58,16 +57,16 @@ export class RacePage extends RaceSession {
         this.beginSample(kind);
         this.presentedState.set(this.mode==='controller' ? state : this.beforeResult ?? state); this.shownEvents.set(0);
         const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const seconds = reduced ? 0 : this.playbackSeconds();
-        if (seconds === 0) { this.skipPlayback(reduced ? 'reduced-motion' : 'completed'); return; }
+        const seconds = reduced ? 0 : this.playbackSeconds;
+        if (seconds === 0) { this.completePlayback(reduced ? 'reduced-motion' : 'completed'); return; }
         this.playing.set(true);
         this.playbackTimer = setInterval(() => {
             const count = this.shownEvents() + 1;
             this.shownEvents.set(Math.min(count, state.events.length));
-            if (count >= state.events.length) this.skipPlayback('completed');
+            if (count >= state.events.length) this.completePlayback('completed');
         }, seconds * 1000 / Math.max(1, state.events.length));
     }
-    skipPlayback(completion = 'skipped') {
+    private completePlayback(completion: string) {
         this.revealingOutcome.set(false);
         this.finishSample(completion);
         this.clearPlayback(); this.playing.set(false);

@@ -21,6 +21,7 @@ public static class QualifyingEndpoints
         app.MapPost("/api/lobbies/{id}/qualifying/continue",async(string id,DueTransitionInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>
             await sessions.ContinueQualifying(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
         app.MapGet("/api/lobbies/{id}/qualifying",(string id,SessionCoordinator sessions)=>sessions.QualifyingPublic(id));
+        app.MapGet("/api/lobbies/{id}/phase-timeline",(string id,SessionCoordinator sessions)=>sessions.CurrentPhaseTimeline(id) is {} position?Results.Ok(position):Results.NotFound());
         app.MapGet("/api/lobbies/{id}/qualifying/teams/{teamId}",async(string id,string teamId,string deviceId,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>
             sessions.HouseholdQualifying(id,await auth.Verify(LobbyEndpoints.Token(request)),deviceId,teamId));
         app.MapGet("/api/lobbies/{id}/qualifying/open/{teamId}",(string id,string teamId,SessionCoordinator sessions)=>sessions.OpenQualifying(id,teamId));
