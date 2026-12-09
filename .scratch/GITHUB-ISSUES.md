@@ -173,3 +173,18 @@ GitHub issues are canonical for ticket status and discussion. Local issue Markdo
 - [[S20 02] Join a game from the home page](https://github.com/rociodevenish/BoxBox/issues/114) — resolved
 - [[S20 03] Discover and resume campaigns from home](https://github.com/rociodevenish/BoxBox/issues/115) — resolved
 - [[S20 04] Separate live lobby presence from persistent constructor ownership](https://github.com/rociodevenish/BoxBox/issues/119) — ready-for-agent
+
+## S21
+
+- [[S21] Pit Wall: one campaign screen](https://github.com/rociodevenish/BoxBox/issues/120) — ready-for-agent
+- [[S21 01] Pit Wall shell: circuit header, modes and one live connection](https://github.com/rociodevenish/BoxBox/issues/121) — ready-for-agent
+- [[S21 02] Prepare for the weekend inside the Pit Wall](https://github.com/rociodevenish/BoxBox/issues/122) — ready-for-agent
+- [[S21 03] Paddock board and Awaiting decisions status](https://github.com/rociodevenish/BoxBox/issues/123) — ready-for-agent
+- [[S21 04] Race Control strip and Start qualifying gate](https://github.com/rociodevenish/BoxBox/issues/124) — ready-for-agent
+- [[S21 05] Shared phase timeline for qualifying playback](https://github.com/rociodevenish/BoxBox/issues/125) — ready-for-agent
+- [[S21 06] Your call dock for qualifying, auto-advance and revealed calls](https://github.com/rociodevenish/BoxBox/issues/126) — ready-for-agent
+- [[S21 07] Race live on the Pit Wall with host pause and local replay](https://github.com/rociodevenish/BoxBox/issues/127) — ready-for-agent
+- [[S21 08] Result mode: Grid with Lights out, Classification with Close round](https://github.com/rociodevenish/BoxBox/issues/128) — ready-for-agent
+- [[S21 09] Develop bench and Start Round N gate](https://github.com/rociodevenish/BoxBox/issues/129) — ready-for-agent
+- [[S21 10] Pit Wall TV view](https://github.com/rociodevenish/BoxBox/issues/130) — ready-for-agent
+- [[S21 11] Reference drawer and old hub cleanup](https://github.com/rociodevenish/BoxBox/issues/131) — ready-for-agent
