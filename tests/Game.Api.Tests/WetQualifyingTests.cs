@@ -18,7 +18,7 @@ public sealed partial class QualifyingTests
   {
    var before=await client.GetFromJsonAsync<JsonElement>(root);
    Assert.Equal((stage-1)*180+90,before.GetProperty("weather").GetProperty("time").GetDouble());
-   await QualifyingBailout.FinishOpenWindow(client,id);
+   await HostGateBailout.PassOpenGate(client,id);
    var result=await client.GetFromJsonAsync<JsonElement>(root);
    if(stage<3)(await client.PostAsJsonAsync(root+"/continue",new{commandId=Guid.NewGuid().ToString(),phase=stage,windowRevision=result.GetProperty("windowRevision").GetInt64()})).EnsureSuccessStatusCode();
   }

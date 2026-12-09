@@ -33,7 +33,7 @@ public sealed partial class QualifyingTests
         Assert.Equal(advice,(await client.GetFromJsonAsync<JsonElement>(otherUri)).GetProperty("assistance").GetRawText());
         await using var restarted=Server(store,clock);using var recovered=restarted.CreateClient();recovered.DefaultRequestHeaders.Authorization=new("Bearer",token);
         Assert.Equal(advice,(await recovered.GetFromJsonAsync<JsonElement>(otherUri)).GetProperty("assistance").GetRawText());
-        await QualifyingBailout.FinishOpenWindow(recovered,id);
+        await HostGateBailout.PassOpenGate(recovered,id);
         var automatic=await recovered.GetFromJsonAsync<JsonElement>(otherUri);
         Assert.Equal("recommendation-timeout",automatic.GetProperty("source").GetString());Assert.Equal("qualifying-observation-v1",automatic.GetProperty("policyVersion").GetString());
         Assert.Equal(other.GetProperty("assistance").GetProperty("cars").EnumerateArray().Select(c=>c.GetProperty("choice").GetRawText()),automatic.GetProperty("choices").EnumerateArray().Select(c=>c.GetRawText()));
@@ -132,7 +132,7 @@ public sealed partial class QualifyingTests
             var own=await client.GetFromJsonAsync<JsonElement>(root+$"/teams/team-01?deviceId={device}");
             var choices=Choice(own) with{Session=$"Q{stage}"};
             if(choices.Choices!.Count>0)(await client.PostAsJsonAsync(root+$"/teams/team-01/choices?deviceId={device}",choices)).EnsureSuccessStatusCode();
-            if(choices.Choices!.Count==0&&own.GetProperty("lifecycle").GetString()=="awaiting-decisions"){clock.Advance(60);await QualifyingBailout.FinishOpenWindow(client,id);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();}
+            if(choices.Choices!.Count==0&&own.GetProperty("lifecycle").GetString()=="awaiting-decisions"){clock.Advance(60);await HostGateBailout.PassOpenGate(client,id);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();}
             var result=await client.GetFromJsonAsync<JsonElement>(root);results.Add(result.GetProperty("result").Clone());
             Assert.Equal($"Q{stage}",result.GetProperty("session").GetString());
             Assert.Equal(stage==1?22:stage==2?16:10,result.GetProperty("result").GetProperty("ranking").GetArrayLength());

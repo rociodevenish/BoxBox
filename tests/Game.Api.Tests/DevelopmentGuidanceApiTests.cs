@@ -35,7 +35,7 @@ public sealed class DevelopmentGuidanceApiTests
   var uri=$"/api/lobbies/{first}/preparation/teams/team-01?deviceId={device}";
   foreach(var operation in new[]{"practice","confirm"}){var own=(await client.GetFromJsonAsync<PreparationTeamSnapshot>(uri))!;(await client.PostAsJsonAsync(uri.Replace("?","/"+operation+"?"),new PracticeCommand(Guid.NewGuid().ToString(),own.Revision,own.AssignmentRevision))).EnsureSuccessStatusCode();}
   (await client.PostAsJsonAsync($"/api/campaigns/{id}/start",new CampaignStartInput(Guid.NewGuid().ToString()))).EnsureSuccessStatusCode();
-  var sessions=server.Services.GetRequiredService<SessionCoordinator>();for(var n=0;n<80&&sessions.CommittedCampaignResult(first) is null;n++){clock.Advance();await QualifyingBailout.FinishOpenWindow(client,first);await sessions.SweepWakeups();}
+  var sessions=server.Services.GetRequiredService<SessionCoordinator>();for(var n=0;n<80&&sessions.CommittedCampaignResult(first) is null;n++){clock.Advance();await HostGateBailout.PassOpenGate(client,first);await sessions.SweepWakeups();}
   (await client.PostAsJsonAsync($"/api/campaigns/{id}/commit-result?deviceId={device}",new{})).EnsureSuccessStatusCode();
   var next=await client.PostAsJsonAsync($"/api/campaigns/{id}/next/prepare",new{});next.EnsureSuccessStatusCode();var state=(await next.Content.ReadFromJsonAsync<CampaignSnapshot>())!;
   Assert.NotNull(state.Development);Assert.False(state.NextPreparation!.CanStart);

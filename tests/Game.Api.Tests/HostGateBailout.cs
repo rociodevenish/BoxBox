@@ -5,9 +5,9 @@ namespace Game.Api.Tests;
 /// <summary>
 /// Campaign qualifying and race windows have no clock, so a test that sweeps time forward plays the host's "AI finishes the rest" to move past an open window, and presses Lights out on a held grid.
 /// </summary>
-public static class QualifyingBailout
+public static class HostGateBailout
 {
- public static async Task FinishOpenWindow(HttpClient host,string lobby)
+ public static async Task PassOpenGate(HttpClient host,string lobby)
  {
   using var race=await host.GetAsync($"/api/sessions/{lobby}");
   if(race.IsSuccessStatusCode)
@@ -25,7 +25,7 @@ public static class QualifyingBailout
   var phase=int.Parse(state.GetProperty("session").GetString()![1..],System.Globalization.CultureInfo.InvariantCulture);
   (await host.PostAsJsonAsync($"/api/lobbies/{lobby}/qualifying/finish",new DueTransitionInput(Guid.NewGuid().ToString(),phase,state.GetProperty("windowRevision").GetInt64()))).EnsureSuccessStatusCode();
  }
- public static async Task FinishOpenWindow(SessionCoordinator sessions,AuthIdentity host,string lobby)
+ public static async Task PassOpenGate(SessionCoordinator sessions,AuthIdentity host,string lobby)
  {
   if(sessions.LobbyPublic(lobby).Lifecycle=="started")
   {

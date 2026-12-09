@@ -94,7 +94,7 @@ public sealed class ConstructionConfirmationTests
     interrupted.Race=true;interrupted.Armed=true;var failed=false;
     for(var n=0;n<12&&!failed;n++)
     {
-     try{await QualifyingBailout.FinishOpenWindow(host,weekend);}
+     try{await HostGateBailout.PassOpenGate(host,weekend);}
      catch(HttpRequestException error) when(error.StatusCode==HttpStatusCode.ServiceUnavailable){failed=true;break;}
      clock.Advance(TimeSpan.FromHours(1));
      try{await racing.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();}
@@ -104,7 +104,7 @@ public sealed class ConstructionConfirmationTests
    }
    await using var raceRestart=Server().WithWebHostBuilder(b=>b.ConfigureServices(s=>{s.Replace(ServiceDescriptor.Singleton<ISessionStore>(interrupted));s.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));}));
    using var raceClient=raceRestart.CreateClient();raceClient.DefaultRequestHeaders.Authorization=new("Bearer",token);
-   for(var n=0;n<12;n++){var state=await raceClient.GetAsync($"/api/sessions/{weekend}");if(state.IsSuccessStatusCode)break;await QualifyingBailout.FinishOpenWindow(raceClient,weekend);clock.Advance(TimeSpan.FromHours(1));await raceRestart.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();}
+   for(var n=0;n<12;n++){var state=await raceClient.GetAsync($"/api/sessions/{weekend}");if(state.IsSuccessStatusCode)break;await HostGateBailout.PassOpenGate(raceClient,weekend);clock.Advance(TimeSpan.FromHours(1));await raceRestart.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();}
    (await raceClient.GetAsync($"/api/sessions/{weekend}")).EnsureSuccessStatusCode();
    Assert.Equal(accepted.Confirmed.Id,(await raceClient.GetFromJsonAsync<ConstructionTeamSnapshot>(path))!.Confirmed!.Id);
    var finalLedger=(await raceClient.GetFromJsonAsync<AcquisitionTeamSnapshot>($"/api/campaigns/{id}/acquisition/teams/team-01?deviceId={device}"))!;

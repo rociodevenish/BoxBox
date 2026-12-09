@@ -36,7 +36,7 @@ public sealed class RaceDockTests
    if(sessions.LobbyPublic(weekend).Lifecycle=="started"&&sessions.Public(weekend) is {Lifecycle:"awaiting-decisions"})return new(client,sessions,weekend,device);
    if(sessions.LobbyPublic(weekend).Lifecycle=="started"&&sessions.Public(weekend) is {Lifecycle:"phase-result"} opening)
    {(await client.PostAsJsonAsync($"/api/lobbies/{weekend}/continue",new DueTransitionInput(Guid.NewGuid().ToString(),opening.Phase,opening.WindowRevision))).EnsureSuccessStatusCode();continue;}
-   clock.Advance(3600);await QualifyingBailout.FinishOpenWindow(client,weekend);await sessions.SweepWakeups();
+   clock.Advance(3600);await HostGateBailout.PassOpenGate(client,weekend);await sessions.SweepWakeups();
   }
   throw new Exception("The race never opened a decision window.");
  }

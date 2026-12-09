@@ -29,7 +29,7 @@ public sealed partial class QualifyingTests
         (await client.PostAsJsonAsync(root,await StartCommand(client,id))).EnsureSuccessStatusCode();
         for(var stage=1;stage<=3;stage++)
         {
-            await QualifyingBailout.FinishOpenWindow(client,id);
+            await HostGateBailout.PassOpenGate(client,id);
             var result=await client.GetFromJsonAsync<JsonElement>(root);
             if(stage<3)(await client.PostAsJsonAsync(root+"/continue",new{commandId=Guid.NewGuid().ToString(),phase=stage,windowRevision=result.GetProperty("windowRevision").GetInt64()})).EnsureSuccessStatusCode();
         }

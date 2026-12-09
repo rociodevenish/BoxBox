@@ -94,7 +94,7 @@ public sealed class CampaignDiscoveryTests
     var weekend=joined.Weekend.Lobby.SessionId;
     (await client.PostAsJsonAsync($"/api/campaigns/{id}/absent/prepare",new CampaignAbsentInput("team-01",eventIndex==1))).EnsureSuccessStatusCode();
     (await client.PostAsJsonAsync($"/api/campaigns/{id}/"+(eventIndex==0?"start":"next/start"),new CampaignStartInput(Guid.NewGuid().ToString()))).EnsureSuccessStatusCode();
-    for(var iteration=0;iteration<80&&sessions.CommittedCampaignResult(weekend) is null;iteration++){clock.Advance();await QualifyingBailout.FinishOpenWindow(client,weekend);await sessions.SweepWakeups();}
+    for(var iteration=0;iteration<80&&sessions.CommittedCampaignResult(weekend) is null;iteration++){clock.Advance();await HostGateBailout.PassOpenGate(client,weekend);await sessions.SweepWakeups();}
     Assert.NotNull(sessions.CommittedCampaignResult(weekend));
     var commit=await client.PostAsJsonAsync($"/api/campaigns/{id}/commit-result?deviceId={device}",new{});commit.EnsureSuccessStatusCode();
    }

@@ -128,7 +128,7 @@ public sealed partial class QualifyingTests
         hub.On<JsonElement>("lobbySnapshot",s=>lobbies.Writer.TryWrite(s));await hub.StartAsync();await hub.InvokeAsync<JsonElement>("SubscribeLobby",id,device);
         for(var stage=1;stage<=3;stage++)
         {
-            await QualifyingBailout.FinishOpenWindow(client,id);
+            await HostGateBailout.PassOpenGate(client,id);
             var state=await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");
             if(stage<3)(await client.PostAsJsonAsync($"/api/lobbies/{id}/qualifying/continue",new{commandId=Guid.NewGuid().ToString(),phase=stage,windowRevision=state.GetProperty("windowRevision").GetInt64()})).EnsureSuccessStatusCode();
         }

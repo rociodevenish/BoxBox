@@ -83,7 +83,7 @@ public sealed class HostGateTests
     {
         var clock=new Clock();await using var server=Server(clock);
         var room=await Started(server);var sessions=server.Services.GetRequiredService<SessionCoordinator>();
-        for(var i=0;i<40&&Qualifying(sessions,room.Weekend)!="grid-ready";i++){clock.Advance();await QualifyingBailout.FinishOpenWindow(room.Host,room.Weekend);await sessions.SweepWakeups();}
+        for(var i=0;i<40&&Qualifying(sessions,room.Weekend)!="grid-ready";i++){clock.Advance();await HostGateBailout.PassOpenGate(room.Host,room.Weekend);await sessions.SweepWakeups();}
         Assert.Equal("grid-ready",Qualifying(sessions,room.Weekend));
 
         clock.Advance();await sessions.SweepWakeups();
@@ -106,7 +106,7 @@ public sealed class HostGateTests
         var clock=new Clock();await using var server=Server(clock);
         var room=await Started(server);var sessions=server.Services.GetRequiredService<SessionCoordinator>();
         for(var i=0;i<120&&!(sessions.LobbyPublic(room.Weekend).Lifecycle=="started"&&sessions.Public(room.Weekend).Lifecycle=="finished");i++)
-            {clock.Advance();await QualifyingBailout.FinishOpenWindow(room.Host,room.Weekend);await sessions.SweepWakeups();}
+            {clock.Advance();await HostGateBailout.PassOpenGate(room.Host,room.Weekend);await sessions.SweepWakeups();}
         Assert.Equal("finished",sessions.Public(room.Weekend).Lifecycle);
 
         var held=await Campaign(room.Guest,room.Id,room.GuestDevice);
@@ -193,7 +193,7 @@ public sealed class HostGateTests
     private static async Task<Players> Developing(WebApplicationFactory<Program> server,Clock clock)
     {
         var room=await Started(server);var sessions=server.Services.GetRequiredService<SessionCoordinator>();
-        for(var i=0;i<120&&!(sessions.LobbyPublic(room.Weekend).Lifecycle=="started"&&sessions.Public(room.Weekend).Lifecycle=="finished");i++){clock.Advance();await QualifyingBailout.FinishOpenWindow(room.Host,room.Weekend);await sessions.SweepWakeups();}
+        for(var i=0;i<120&&!(sessions.LobbyPublic(room.Weekend).Lifecycle=="started"&&sessions.Public(room.Weekend).Lifecycle=="finished");i++){clock.Advance();await HostGateBailout.PassOpenGate(room.Host,room.Weekend);await sessions.SweepWakeups();}
         (await room.Host.PostAsJsonAsync($"/api/campaigns/{room.Id}/next/prepare",new{})).EnsureSuccessStatusCode();
         return room with{HostDevice=await Return(room.Host,room.Id,room.HostDevice),GuestDevice=await Return(room.Guest,room.Id,room.GuestDevice)};
     }
