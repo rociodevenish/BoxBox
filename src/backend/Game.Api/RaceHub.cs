@@ -106,6 +106,14 @@ public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,Ho
             return new(sessions.LobbyPublic(id),membership);
         } catch(SessionFault fault){throw new HubException(fault.Message);}
     }
+    public async Task UnsubscribeLobby(string id)
+    {
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId,"lobby:"+id);
+        if(presence.Leave(Context.ConnectionId,id) is {} snapshot)await Clients.Group("lobby:"+id).SendAsync("lobbyPresence",snapshot);
+    }
+    public Task UnsubscribePreparation(string id)=>Groups.RemoveFromGroupAsync(Context.ConnectionId,"preparation:"+id);
+    public Task UnsubscribeQualifying(string id)=>Groups.RemoveFromGroupAsync(Context.ConnectionId,"qualifying:"+id);
+    public Task UnsubscribePublic(string id)=>Groups.RemoveFromGroupAsync(Context.ConnectionId,"public:"+id);
     public async Task<TeamSnapshot> SubscribeHouseholdTeam(string id,string deviceId,string teamId)
     {
         try {var request=Context.GetHttpContext()!.Request;var identity=await auth.Verify(LobbyEndpoints.Token(request)??request.Query["access_token"].FirstOrDefault());

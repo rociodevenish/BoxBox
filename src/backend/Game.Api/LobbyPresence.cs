@@ -15,6 +15,10 @@ public sealed class LobbyPresence
  {
   lock(gate){var keys=connections.Keys.Where(key=>key.Connection==connection).ToArray();foreach(var key in keys)connections.Remove(key);if(keys.Length>0)revision++;return keys.Select(key=>Snapshot(key.Session)).ToArray();}
  }
+ public LobbyPresenceSnapshot? Leave(string connection,string session)
+ {
+  lock(gate){if(!connections.Remove((connection,session)))return null;revision++;return Snapshot(session);}
+ }
  public LobbyPresenceSnapshot Snapshot(string session)
  {
   lock(gate)return new(session,revision,connections.Where(pair=>pair.Key.Session==session).Select(pair=>pair.Value).DistinctBy(player=>player.PlayerId).OrderBy(player=>player.Name,StringComparer.Ordinal).ToArray());

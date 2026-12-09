@@ -97,4 +97,23 @@ public sealed class LobbyOwnershipTests
   Assert.Empty(present.GetProperty("players").EnumerateArray());
   var lobby=await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}");Assert.Equal(created.GetProperty("membership").GetProperty("playerId").GetString(),lobby.GetProperty("teams")[0].GetProperty("playerId").GetString());
  }
+ [Fact]
+ public async Task Leaving_a_lobby_stream_removes_presence_and_stops_its_snapshots_while_the_connection_stays_open()
+ {
+  await using var server=Server();var token=await LobbyTests.Identity(false);using var client=Client(server,token);
+  var created=await Post(client,"/api/lobbies",new{preset="open-equal",laps=6,seed=123,mode="Competitive",name="Alex"});
+  var id=created.GetProperty("lobby").GetProperty("sessionId").GetString();var device=created.GetProperty("membership").GetProperty("deviceId").GetString();
+  await using var leaving=Hub(server,token);await using var staying=Hub(server,token);
+  var leftSnapshots=0;leaving.On<JsonElement>("lobbySnapshot",_=>Interlocked.Increment(ref leftSnapshots));
+  var received=new TaskCompletionSource();staying.On<JsonElement>("lobbySnapshot",_=>received.TrySetResult());
+  await leaving.StartAsync();await leaving.InvokeAsync<JsonElement>("SubscribeLobby",id,device);
+  Assert.Single((await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/presence")).GetProperty("players").EnumerateArray());
+  await leaving.InvokeAsync("UnsubscribeLobby",id);
+  Assert.Empty((await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/presence")).GetProperty("players").EnumerateArray());
+  await staying.StartAsync();await staying.InvokeAsync<JsonElement>("SubscribeLobbyDisplay",id);
+  await Post(client,$"/api/lobbies/{id}/claims",new{teamId="team-01",deviceId=device});
+  await received.Task.WaitAsync(TimeSpan.FromSeconds(10));await Task.Delay(100);
+  Assert.Equal(0,leftSnapshots);Assert.Equal(HubConnectionState.Connected,leaving.State);
+  foreach(var stream in new[]{"UnsubscribePreparation","UnsubscribeQualifying","UnsubscribePublic"})await leaving.InvokeAsync(stream,id);
+ }
 }
