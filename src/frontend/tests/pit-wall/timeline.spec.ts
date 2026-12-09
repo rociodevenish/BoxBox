@@ -1,5 +1,4 @@
 import {test,expect,type Page} from '@playwright/test';
-import {apiPort} from '../../playwright.runtime';
 const feedOf=(page:Page)=>page.getByRole('log',{name:'Phase feed',exact:true}).getByRole('listitem');
 const sample=(page:Page)=>page.evaluate(()=>({count:document.querySelectorAll('[aria-label="Phase feed"] li').length,at:Date.now()}));
 test('Qualifying playback stays in step across devices and a reconnect catches up at once',async({page,browser,request})=>{
@@ -18,12 +17,12 @@ test('Qualifying playback stays in step across devices and a reconnect catches u
  await expect(second.getByRole('region',{name:'Circuit header',exact:true}).getByRole('status',{name:'Mode',exact:true})).toHaveText('Live');
  await expect(page.getByRole('log',{name:'Phase feed',exact:true})).toHaveCount(0);
  const config=await(await request.get('/api/auth/config')).json();const login=await request.post(config.emulatorUrl+'/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+config.apiKey,{data:{email,password,returnSecureToken:true}});const headers={Authorization:'Bearer '+(await login.json()).idToken};
- // Expiring the window lets temporary AI lock the open team, which resolves Q1.
- expect((await request.post('http://127.0.0.1:'+apiPort+'/__test/clock',{data:{seconds:3600}})).ok()).toBeTruthy();
  // The fixture clock is frozen; give both devices one server clock that runs in real time from the first calibration.
  let startedAt=0;
  for(const device of [page,second])await device.route('**/api/lobbies/*/phase-timeline',async route=>{const response=await route.fetch();const body=await response.json();startedAt||=Date.now();body.serverTimeUtc=new Date(Date.parse(body.serverTimeUtc)+Date.now()-startedAt).toISOString();await route.fulfill({response,json:body});});
- await request.post('/api/lobbies/'+weekend+'/pause',{headers,data:{}});await request.post('/api/lobbies/'+weekend+'/resume',{headers,data:{}});
+ // The host has AI finish the open team's calls, which resolves Q1.
+ const open=await(await request.get('/api/lobbies/'+weekend+'/qualifying')).json();
+ expect((await request.post('/api/lobbies/'+weekend+'/qualifying/finish',{headers,data:{commandId:crypto.randomUUID(),phase:1,windowRevision:open.windowRevision}})).ok()).toBeTruthy();
  await expect.poll(async()=>(await request.get('/api/lobbies/'+weekend+'/phase-timeline')).status()).toBe(200);
  const position=await(await request.get('/api/lobbies/'+weekend+'/phase-timeline')).json();
  expect(position.timeline.phase).toBe('Q1');expect(position.timeline.events.length).toBeGreaterThan(22);

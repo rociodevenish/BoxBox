@@ -32,12 +32,23 @@ export class App {
     if(location.pathname==='/'&&['public','controller','results'].includes(view??''))history.replaceState(null,'','/dev/gallery'+location.search+location.hash);
     if(this.preparationView)void this.redirectPreparation();
     if(this.manageView)void this.redirectManagement();
+    if(this.qualifyingView)void this.redirectQualifying();
   }
   readonly accountView=location.pathname==='/login'||location.pathname==='/shared/create';
   readonly galleryView=location.pathname==='/dev/gallery'||(location.pathname==='/'&&['public','controller','results'].includes(new URLSearchParams(location.search).get('view')??''));
   readonly campaignTvView=/^\/campaigns\/[^/]+\/tv$/.test(location.pathname);
   readonly campaignView=location.pathname.startsWith('/campaigns');
   readonly qualifyingView=location.pathname.startsWith('/qualifying/');
+  readonly qualifyingReady=signal(!this.qualifyingView);
+  // Campaign qualifying calls are made in the Pit Wall dock; starting tyres still use the old page.
+  private async redirectQualifying(){
+    const id=encodeURIComponent(location.pathname.split('/')[2]);
+    try{
+      const [lobby,qualifying]=await Promise.all(['/api/lobbies/'+id,'/api/lobbies/'+id+'/qualifying'].map(async path=>{const response=await fetch(apiUrl(path),{cache:'no-store'});return response.ok?await response.json():null;})) as [{campaignId?:string|null}|null,{lifecycle?:string}|null];
+      if(lobby?.campaignId&&qualifying?.lifecycle!=='starting-tyres'){location.replace('/campaigns/'+encodeURIComponent(lobby.campaignId));return;}
+    }catch{}
+    this.qualifyingReady.set(true);
+  }
   readonly preparationView=location.pathname.startsWith('/preparation/');
   readonly preparationReady=signal(false);
   // Campaign weekends prepare on the Pit Wall; the old page stays only for lobbies outside a campaign.
