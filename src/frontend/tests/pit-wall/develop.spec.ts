@@ -54,10 +54,12 @@ test('Develop sits between rounds on one bench and Start Round N waits for every
   // Every between-round job is on one bench, with each opportunity's cost and effect.
   await expect(bench(ferrari).getByRole('group',{name:'Ferrari bench',exact:true}).getByText('Personnel',{exact:true})).toBeVisible();
   await expect(bench(ferrari).getByRole('group',{name:'Ferrari bench',exact:true}).getByText('Construction',{exact:true})).toBeVisible();
-  await bench(ferrari).getByRole('button',{name:'Open private development for Ferrari',exact:true}).click();
-  await expect(bench(ferrari).getByText('Credits',{exact:true})).toBeVisible();
-  const option=bench(ferrari).locator('.development-options article').first();await expect(option).toContainText(/\d+ credits/);await expect(option).toContainText(/\+1 to \+3/);
-  await expect(bench(ferrari).getByRole('button',{name:'Choose Save as free draft',exact:true})).toBeVisible();
+  const ferrariBench=bench(ferrari).getByRole('group',{name:'Ferrari bench',exact:true});
+  await expect(ferrariBench.getByText('Credits',{exact:true})).toBeVisible();
+  const option=ferrariBench.getByRole('list',{name:'Opportunities',exact:true}).getByRole('listitem').first();await expect(option).toContainText(/\d+ credits/);await expect(option).toContainText(/\+1 to \+3/);
+  await expect(option.getByRole('button',{name:/^Fund .+ · \d+ credits$/})).toBeEnabled();
+  await expect(ferrariBench.getByRole('button',{name:/^Skip · keep \d+ credits$/})).toBeEnabled();
+  await expect(ferrari.getByRole('button',{name:/private development/})).toHaveCount(0);
 
   const startRound=raceControl.getByRole('button',{name:'Start Round 2',exact:true});
   await expect(startRound).toBeDisabled();await expect(raceControl.getByRole('status')).toHaveText('Waiting on 2 players');
@@ -65,8 +67,10 @@ test('Develop sits between rounds on one bench and Start Round N waits for every
   await neutral(tv);
   await page.screenshot({path:captures+'/s21-09-develop-host.png',fullPage:true});
 
-  await bench(ferrari).getByRole('button',{name:'Done for this round',exact:true}).click();
+  // Fund commits that opportunity, so the team is done for this round.
+  await option.getByRole('button',{name:/^Fund /}).click();
   await expect(bench(ferrari).getByRole('status').filter({hasText:'Done for this round'})).toBeVisible();
+  await expect(bench(ferrari).getByRole('status').filter({hasText:/^Investment committed · \d+ credits paid once/})).toBeVisible();
   // The paddock board shows who is still developing.
   await expect(page.getByRole('article',{name:'Ferrari lobby status',exact:true}).locator('.team-status')).toHaveText(/^Done for this round · Locked/);
   await expect(page.getByRole('article',{name:'McLaren lobby status',exact:true}).locator('.team-status')).toHaveText(/^Developing · /);
