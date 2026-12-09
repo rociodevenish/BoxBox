@@ -8,6 +8,12 @@ Completed weekend classifications come only from persisted, replay-validated ser
 
 Unsupported or malformed records return an actionable conflict. They are not deleted, replaced with an empty campaign or silently migrated into different simulation inputs. Preserve the saved record and use its compatible deployment or a known backup. A transient storage outage requests retry of the same operation.
 
+## Pit Wall and Host Gates
+
+A campaign weekend plays on one page, the Pit Wall at `/campaigns/{id}`, with a neutral TV view at `/campaigns/{id}/tv`. Preparation, qualifying (starting tyres included), race and shared host management routes redirect there for campaign lobbies; they still serve lobbies outside a campaign. The separate campaign TV page is gone.
+
+Campaign qualifying and race windows have no decision clock. A window closes when the last human team locks, or when the host uses the AI Bailout. Between sessions the server exposes one Host Gate on the campaign snapshot: `start-qualifying`, `lights-out` (grid held), `close-round` (classification held) or `start-round` (Develop break open). Start qualifying and Start Round N wait for every human team; Lights out and Close round are ready at once. The grid and the classification stay on every screen in Result mode until the host passes the gate.
+
 ## Ownership and control across weekends
 
 Authenticated player membership and constructor assignments carry into the next weekend. A preparation return explicitly replaces that player's authorised devices while preserving setup and the saved Practice Session history. During an active race an explicit return on an unbound device revokes previous private grants immediately and saves a replacement grant for the next existing Race Phase boundary. This includes a device registered earlier while qualifying was locked. Repeated returns on the current authorised device keep its grant; retrying a queued return keeps its original boundary. It does not authorise mid-phase input or remove accepted decision locks. The replacement survives restart. AI takeover/reclaim remains the existing explicit, revisioned next-boundary operation; a new device grant does not cancel an accepted takeover.

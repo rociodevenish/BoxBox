@@ -12,7 +12,7 @@ public record CampaignTeam(string TeamId,string ConstructorId,string Constructor
 public record CampaignSnapshot(string CampaignId,long Revision,string Lifecycle,string ContentVersion,string CalendarVersion,
     string Mode,IReadOnlyList<CampaignEvent> Calendar,IReadOnlyList<CampaignTeam> Teams,int EventIndex,string WeekendId,
     IReadOnlyList<PreparationReadiness> Readiness,bool CanStart,bool FullCalendarAvailable=false,ChampionshipPoints? Points=null,ChampionshipTable? Standings=null,IReadOnlyList<CampaignEventContribution>? Results=null,CampaignNextPreparation? NextPreparation=null,AcquisitionPublicSnapshot? Acquisition=null,bool ConstructionRequired=false,IReadOnlyList<ConstructionReadiness>? ConstructionReadiness=null,DevelopmentPublicSnapshot? Development=null,string? CampaignName=null,HostGate? Gate=null);
-/// <summary>The next host decision between sessions: start-qualifying, lights-out (grid held) or close-round (classification held). <see cref="WaitingOn"/> lists human teams still working; the host may proceed early only through the AI bailout.</summary>
+/// <summary>The next host decision between sessions: start-round (Develop break open), start-qualifying, lights-out (grid held) or close-round (classification held). <see cref="WaitingOn"/> lists human teams still working; the host may proceed early only through the AI bailout.</summary>
 public record HostGate(string Kind,bool Ready,IReadOnlyList<string> WaitingOn,bool NextEvent=false);
 public record CampaignSummary(string CampaignId,string HostName,string Role,string Lifecycle,int EventNumber,string TrackName,string? CampaignName=null);
 public record CampaignDisplaySnapshot(string CampaignId,string CampaignName,long Revision,string Lifecycle,

@@ -54,11 +54,28 @@ The ordered playback of a resolved qualifying or race phase, published once by t
 A Phase Timeline event, an incident or overtake involving a player's car, that holds the banner during playback.
 
 **Host Gate**:
-A host decision that moves the weekend to its next session, such as Start qualifying. It is inactive until every human team is ready, and it names how many players it waits on.
+A host decision that moves the weekend to its next session: Start qualifying, Lights out, Close round or Start Round N. It is inactive until every human team is ready, and it names how many players it waits on.
 
 **AI Bailout**:
 The host's way through a Host Gate before every player is ready: AI completes the remaining teams' decisions, with disclosure, and then the gate proceeds.
 _Avoid_: Force start
+
+**Race Control**:
+The host's strip on the Pit Wall that shows the open Host Gate, the AI Bailout, idle players to nudge and invitations. Only the host sees it; the TV never does.
+_Avoid_: Host controls page, Management page
+
+**Dock**:
+The Pit Wall panel where a player makes and locks the calls an open decision window waits on, one driver card per car. It shows only that player's teams and never appears on the TV.
+_Avoid_: Controller
+
+**Awaiting Decisions Board**:
+The public list of human teams in the current stage with each one's status: Locked, Deciding or Idle. It never shows the choices themselves.
+
+**Develop Bench**:
+The between-rounds Pit Wall view where a player funds one Development Opportunity, or skips, for each controlled team before the host starts the next round.
+
+**Reference Drawer**:
+The Pit Wall drawer that holds the calendar, standings, credits, settings and round reports, out of the way of the current stage.
 
 **Driver Preference**:
 A compatibility trait describing how a driver likes the car to behave. Adaptability moderates the effect of a mismatch.
