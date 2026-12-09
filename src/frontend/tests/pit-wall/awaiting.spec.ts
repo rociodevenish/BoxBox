@@ -21,7 +21,7 @@ test('Awaiting decisions and the paddock board follow several players live',asyn
  await page.getByText('Invite players',{exact:true}).click();const invitation=(await page.getByRole('link',{name:'Join link',exact:true}).getAttribute('href'))!;const origin=new URL(campaign).origin;
  const ferrari=await joinAs(browser,origin,invitation,'Ferrari guest','Ferrari');const williams=await joinAs(browser,origin,invitation,'Williams guest','Williams');
  try{
-  await page.goto(campaign);const management=page.getByRole('region',{name:'Campaign management',exact:true});
+  await page.goto(campaign);const management=page.getByRole('region',{name:'Race Control',exact:true});
   await management.getByRole('button',{name:'Approve Ferrari',exact:true}).click();await management.getByRole('button',{name:'Approve Williams',exact:true}).click();await management.getByRole('button',{name:'Begin event preparation',exact:true}).click();
 
   const awaiting=page.getByRole('region',{name:'Awaiting decisions',exact:true}),headline=awaiting.getByRole('status');

@@ -1,12 +1,13 @@
 <section class="race-control" aria-label="Race Control"><p class="eyebrow">Race Control</p>
  <div class="gate-row">
-  @if(gate();as next){<button class="gate" type="button" (click)="proceed.emit()" [disabled]="busy()||!next.ready">{{next.label}}</button><p class="gate-status" role="status">{{waiting(next)}}</p>}
+  @for(team of approvals();track team.teamId){<button type="button" (click)="approve.emit(team.teamId)" [disabled]="busy()">Approve {{team.name}}</button>}
+  @if(gate();as next){@if(next.label){<button class="gate" type="button" (click)="proceed.emit()" [disabled]="busy()||!next.ready">{{next.label}}</button>}@else if(next.bailout){<button type="button" class="bailout" (click)="bailout.emit()" [disabled]="busy()">{{next.bailout}}</button>}<p class="gate-status" role="status">{{waiting(next)}}</p>}
   @if(compact()){<details class="more"><summary>More</summary><ng-container [ngTemplateOutlet]="extras" /></details>}
  </div>
  @if(!compact()){<ng-container [ngTemplateOutlet]="extras" />}
 </section>
 <ng-template #extras><div class="extras">
- @if(gate();as next){@if(!next.ready&&next.bailout){<button type="button" class="bailout" (click)="bailout.emit()" [disabled]="busy()">{{next.bailout}}</button>}}
+ @if(gate();as next){@if(next.label&&!next.ready&&next.bailout){<button type="button" class="bailout" (click)="bailout.emit()" [disabled]="busy()">{{next.bailout}}</button>}}
  @if(paused()!==null){<button type="button" class="pause" (click)="pause.emit(!paused())" [disabled]="busy()">{{paused()?'Resume':'Pause'}}</button>}
  @for(team of idle();track team.teamId){<button type="button" (click)="nudge.emit(team.teamId)" [disabled]="busy()">Nudge {{team.name}}</button>}
  @if(invite();as lobby){<details class="invite-players"><summary>Invite players</summary><p>Join code · <strong>{{lobby.joinCode}}</strong></p><a [href]="lobby.joinUrl">Join link</a></details>}

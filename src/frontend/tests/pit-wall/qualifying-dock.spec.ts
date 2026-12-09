@@ -26,7 +26,7 @@ test('Several players lock qualifying calls in the dock and see them revealed af
  await raceControl.getByText('Invite players',{exact:true}).click();const invitation=(await raceControl.getByRole('link',{name:'Join link',exact:true}).getAttribute('href'))!;
  const ferrari=await joinAs(browser,new URL(campaign).origin,invitation,'Ferrari guest','Ferrari');
  try{
-  const management=page.getByRole('region',{name:'Campaign management',exact:true});
+  const management=page.getByRole('region',{name:'Race Control',exact:true});
   await management.getByRole('button',{name:'Approve Ferrari',exact:true}).click();await management.getByRole('button',{name:'Begin event preparation',exact:true}).click();
   await prepare(page,campaign,'McLaren');await prepare(ferrari,campaign,'Ferrari');
   await expect(dockOf(page)).toHaveCount(0);

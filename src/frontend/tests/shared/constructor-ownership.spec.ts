@@ -37,13 +37,12 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
   if(width===1920)expect((await row.boundingBox())!.height).toBeLessThanOrEqual(80);
 
  }
- const management=page.getByRole('region',{name:'Campaign management',exact:true});
+ const management=page.getByRole('region',{name:'Race Control',exact:true});
  await expect(management.getByRole('button',{name:'Begin event preparation',exact:true})).toBeVisible();
  const player=overview.getByRole('article',{name:'McLaren lobby status',exact:true});await expect(player.getByRole('heading',{name:'McLaren',exact:true})).toBeVisible();
  await player.getByRole('button',{name:'Revoke McLaren selection',exact:true}).click();await expect(overview.getByRole('button',{name:'Claim McLaren',exact:true})).toBeEnabled();
  await overview.getByRole('button',{name:'Claim McLaren',exact:true}).click();await expect(player).toHaveClass(/own-team/);
- const next=management.getByRole('region',{name:'Campaign next step',exact:true});await expect(next.getByRole('button',{name:'Begin event preparation',exact:true})).toBeVisible();
- await expect(next.getByRole('link',{name:'Player and team settings',exact:true})).toHaveCount(0);
+ await expect(management.getByRole('button',{name:'Begin event preparation',exact:true})).toBeVisible();
  for(const width of [360,1920]){await page.setViewportSize({width,height:width===360?800:1080});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await expect(player.getByRole('button',{name:'Revoke McLaren selection',exact:true})).toBeVisible();
   await player.screenshot({path:captures+'/selected-team-'+width+'.png'});await page.screenshot({path:captures+'/campaign-overview-'+width+'.png',fullPage:true});
@@ -60,7 +59,7 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
  try{
   await join(sam,invitation,'Sam guest');await expect(people.getByText('Sam guest',{exact:true})).toBeVisible();
   await expect(sam.getByRole('region',{name:'Event overview',exact:true})).toBeVisible();
-  await expect(sam.getByRole('button',{name:'Reference',exact:true})).toBeVisible();await expect(sam.getByRole('region',{name:'Campaign management',exact:true})).toHaveCount(0);
+  await expect(sam.getByRole('button',{name:'Reference',exact:true})).toBeVisible();await expect(sam.getByRole('region',{name:'Race Control',exact:true})).toHaveCount(0);
   await expect(sam.getByRole('button',{name:'Begin event preparation',exact:true})).toHaveCount(0);await expect(sam.getByRole('link',{name:'Player and team settings',exact:true})).toHaveCount(0);
   await sam.getByRole('button',{name:'Claim Ferrari',exact:true}).click();
   await expect(sam.getByRole('article',{name:'Ferrari lobby status',exact:true})).toHaveClass(/own-team/);

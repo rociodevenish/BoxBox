@@ -38,7 +38,7 @@ test('The reference drawer holds calendar, standings, credits and settings, and 
  await page.goto(campaign+'#campaign-calendar');await expect(drawer).toBeVisible();await expect(calendar).toBeInViewport();
  await page.goto(campaign);
 
- await page.getByRole('region',{name:'Campaign management',exact:true}).getByRole('button',{name:'Begin event preparation',exact:true}).click();
+ await page.getByRole('region',{name:'Race Control',exact:true}).getByRole('button',{name:'Begin event preparation',exact:true}).click();
  await expect.poll(()=>page.evaluate(id=>localStorage.getItem('campaign-weekend:'+id),campaignId)).toBeTruthy();
  const weekend=(await page.evaluate(id=>localStorage.getItem('campaign-weekend:'+id),campaignId))!;
 

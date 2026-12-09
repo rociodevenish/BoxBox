@@ -18,7 +18,7 @@ test('Develop sits between rounds on one bench and Start Round N waits for every
  const header=(device:Page)=>device.getByRole('region',{name:'Circuit header',exact:true});
  const bench=(device:Page)=>device.getByRole('region',{name:'Develop bench',exact:true});
  try{
-  const management=page.getByRole('region',{name:'Campaign management',exact:true});
+  const management=page.getByRole('region',{name:'Race Control',exact:true});
   await management.getByRole('button',{name:'Approve Ferrari',exact:true}).click();await management.getByRole('button',{name:'Begin event preparation',exact:true}).click();
   await raceControl.getByRole('button',{name:'Start now · AI finishes preparation',exact:true}).click();await expect(header(page).getByRole('status',{name:'Mode',exact:true})).toHaveText('Live');
   const weekend=(await page.evaluate(()=>localStorage.getItem('campaign-weekend:'+location.pathname.split('/')[2])))!;

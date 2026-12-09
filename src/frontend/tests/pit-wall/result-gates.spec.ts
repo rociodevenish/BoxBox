@@ -19,7 +19,7 @@ test('The Pit Wall holds the Grid until Lights out and the Classification until 
  const grid=(device:Page)=>device.getByRole('region',{name:'Grid',exact:true});
  const classification=(device:Page)=>device.getByRole('region',{name:'Classification',exact:true});
  try{
-  const management=page.getByRole('region',{name:'Campaign management',exact:true});
+  const management=page.getByRole('region',{name:'Race Control',exact:true});
   await management.getByRole('button',{name:'Approve Ferrari',exact:true}).click();await management.getByRole('button',{name:'Begin event preparation',exact:true}).click();
   await raceControl.getByRole('button',{name:'Start now · AI finishes preparation',exact:true}).click();await expect(mode(page)).toHaveText('Live');
   const weekend=(await page.evaluate(()=>localStorage.getItem('campaign-weekend:'+location.pathname.split('/')[2])))!;

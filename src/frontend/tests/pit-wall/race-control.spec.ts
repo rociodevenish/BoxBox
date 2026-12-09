@@ -16,7 +16,7 @@ test('A phone-width host runs Start qualifying from Race Control',async({page,br
  try{
   await guest.goto(invitation);await guest.getByLabel('Your name',{exact:true}).fill('Ferrari guest');await guest.getByRole('button',{name:'Join as guest',exact:true}).click();
   await guest.getByRole('button',{name:'Claim Ferrari',exact:true}).click();
-  const management=page.getByRole('region',{name:'Campaign management',exact:true});
+  const management=page.getByRole('region',{name:'Race Control',exact:true});
   await management.getByRole('button',{name:'Approve Ferrari',exact:true}).click();await management.getByRole('button',{name:'Begin event preparation',exact:true}).click();
 
   const gate=raceControl.getByRole('button',{name:'Start qualifying',exact:true});

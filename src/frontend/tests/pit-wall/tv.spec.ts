@@ -22,7 +22,7 @@ test('TV view shows the shared Pit Wall beside a host and a player without the p
  const screen=await browser.newContext({baseURL:origin,viewport:{width:1920,height:1080}});const tv=await screen.newPage();
  const writes:string[]=[];tv.on('request',call=>{if(call.url().includes('/api/')&&call.method()!=='GET')writes.push(call.method()+' '+call.url());});
  try{
-  await page.goto(campaign);const management=page.getByRole('region',{name:'Campaign management',exact:true});
+  await page.goto(campaign);const management=page.getByRole('region',{name:'Race Control',exact:true});
   await management.getByRole('button',{name:'Approve Ferrari',exact:true}).click();await management.getByRole('button',{name:'Begin event preparation',exact:true}).click();
   const weekend=await page.evaluate(id=>localStorage.getItem('campaign-weekend:'+id),campaignId);
 

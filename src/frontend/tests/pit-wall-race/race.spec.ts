@@ -30,7 +30,7 @@ test('Several players run a campaign race from the Pit Wall dock through a Safet
  const screen=await browser.newContext({baseURL:origin,viewport:{width:1920,height:1080}});const tv=await screen.newPage();
  const devices=[page,ferrari,tv];
  try{
-  const management=page.getByRole('region',{name:'Campaign management',exact:true});
+  const management=page.getByRole('region',{name:'Race Control',exact:true});
   await management.getByRole('button',{name:'Approve Ferrari',exact:true}).click();await management.getByRole('button',{name:'Begin event preparation',exact:true}).click();
   await prepare(page,campaign,'McLaren');await prepare(ferrari,campaign,'Ferrari');
   await raceControl.getByRole('button',{name:'Start qualifying',exact:true}).click();
