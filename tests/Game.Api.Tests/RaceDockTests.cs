@@ -77,6 +77,18 @@ public sealed class RaceDockTests
   Assert.NotEmpty(calls);Assert.All(calls,c=>Assert.Equal("team-01",c.GetProperty("teamId").GetString()));
  }
  [Fact]
+ public async Task Race_timeline_carries_one_pace_note_per_player_car()
+ {
+  var clock=new Clock();await using var server=Server(clock);var weekend=await RaceWindow(server,clock);
+  var team=await weekend.Client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{weekend.Id}/teams/team-01?deviceId={weekend.Device}");
+  var own=team.GetProperty("cars").EnumerateArray().Select(c=>c.GetProperty("driverId").GetString()!).ToHashSet();
+  (await Lock(weekend)).EnsureSuccessStatusCode();
+  var notes=(await Race(weekend)).GetProperty("timeline").GetProperty("events").EnumerateArray().Where(e=>e.GetProperty("kind").GetString()=="pace").ToArray();
+  var owners=notes.Select(n=>n.GetProperty("cars").EnumerateArray().Select(c=>c.GetString()!).First(own.Contains)).ToArray();
+  Assert.Equal(own,owners.ToHashSet());Assert.Equal(owners.Length,owners.Distinct().Count());
+  Assert.All(notes,n=>Assert.False(string.IsNullOrWhiteSpace(n.GetProperty("text").GetString())));
+ }
+ [Fact]
  public async Task Next_window_waits_for_playback_to_end_before_the_presentation_hold()
  {
   var clock=new Clock();await using var server=Server(clock);var weekend=await RaceWindow(server,clock);

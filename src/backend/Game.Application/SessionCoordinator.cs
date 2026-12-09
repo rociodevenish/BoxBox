@@ -297,7 +297,7 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
     }    private void CompleteResolution(Session session, IReadOnlyDictionary<string, DriverDecision> complete, double decisionMilliseconds)
     {
             var resolutionStarted = Stopwatch.GetTimestamp();
-            var fromLap=session.Engine.GetState().LeaderLap;
+            var before=session.Engine.GetState();var fromLap=before.LeaderLap;
             var operation=session.WindowKind??"Normal";
             var result = ResolveOperation(session.Engine,operation,complete);
             session.OperationKinds.Add(operation);
@@ -330,7 +330,7 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
                     +$" {entries} pit entries · {changes} tyre changes."};
             else if(operation=="SafetyCar")session.Presentation=session.Presentation with{Summary="Safety Car running complete. Racing resumes from current positions with a fresh normal decision window."};
             else if(result.Interruption is {} disruption)session.Presentation=session.Presentation with{Summary=$"Safety Car deployed: {disruption.Kind} observed at {disruption.Time:F1}s. Choose legal pit instructions."};
-            RecordRaceTimeline(session,operation,fromLap,fresh.Select(pair=>pair.item).ToArray(),selected.Select(pair=>pair.item).ToArray(),complete,result);
+            RecordRaceTimeline(session,operation,before,fresh.Select(pair=>pair.item).ToArray(),selected.Select(pair=>pair.item).ToArray(),complete,result);
             session.Lifecycle = result.Finished ? "finished" : "phase-result"; session.Revision++;
             session.PresentationPhases.Add(session.Presentation.Cursor, session.Phase);
     }
