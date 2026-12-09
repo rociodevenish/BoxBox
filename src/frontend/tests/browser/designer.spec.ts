@@ -4,9 +4,9 @@ test('browser feedback reports separate client presentation samples and designer
   const controller=await page.getByRole('link',{name:'Open controller'}).getAttribute('href');
   const publicUrl=await page.getByRole('link',{name:'Open public display'}).getAttribute('href');
   const id=publicUrl!.split('/').at(-1);
-  const display=await context.newPage();await display.goto(publicUrl!);await display.getByLabel('Display settings',{exact:true}).click();await display.getByLabel('Playback seconds').fill('10');
+  const display=await context.newPage();await display.goto(publicUrl!);await expect(display.getByLabel('Playback seconds')).toHaveCount(0);
   await page.goto(controller!);await page.getByRole('button',{name:'Approve Plan'}).click();await page.getByRole('button',{name:'Confirm plan'}).click();
-  await expect(display.getByRole('button',{name:'Skip playback'})).toBeVisible();await display.getByRole('button',{name:'Skip playback'}).click();
+  await expect(display.getByRole('button',{name:'Replay feedback',exact:true})).toBeVisible();
   const headers={'X-Designer-Key':'ephemeral-browser-test-key'};
   const record=async()=> (await page.request.get('/api/designer/sessions/'+id+'/record',{headers})).json();
   await expect.poll(async()=> (await record()).timing.presentationSamples.length).toBe(1);
