@@ -36,6 +36,7 @@ export const weekendSteps=['Prep','Q1','Q2','Q3','Tyres','Grid','Race','Result']
 const referenceAnchorOf=(hash:string)=>/^#(campaign-(calendar|standings|credits|settings)|report-.+)$/.test(hash)?hash.substring(1):'';
 // Weekends without a weather model run dry, so a missing snapshot means dry rather than unknown.
 const weatherLabel=(weather?:Weather|null)=>!weather?'Dry':weather.wetness>.25?'Wet track':weather.rainIntensity>0?'Rain':'Dry';
+const driverCode=(name:string)=>name.trim().split(' ').slice(-1)[0].slice(0,3).toUpperCase();
 interface Result {eventId:string;result:{hash:string;classification:{personId:string;position:number;status:string;laps:number;eligible:boolean}[]};awards:{personId:string;points:number}[]}
 interface PersonnelCard {presentation?:PersonnelPresentation;id:string;name:string;role:string;price:number;effectLabel:string;attributes:Record<string,number>|null;driver?:FrozenDriver}
 interface AcquisitionTeam {advice:{version:string;personId:string;reason:string}|null;teamId:string;revision:number;balance:number;startingCredit:number;minimumCarReserve:number;slot:string|null;activeTeamId:string|null;poolVersion:string;priceVersion:string;offers:PersonnelCard[];hires:{slot:string;personId:string}[];ledger:{commandId:string;credits:number;reason:string;personId:string|null}[];requiredSlots:string[];roster:PersonnelCard[];scoutTokens:number;scoutUnavailable:string|null;cursor:number;totalPicks:number;drawCount:number;completionReserve:number;remainingSlots:string[];rosterReady:boolean;hireOptions:{personId:string;canHire:boolean;reserveAfterHire:number;unavailable:string|null}[];reserveVersion:string;constructionMapping:{version:string;sourceVersion:string;minimumBudgetUnits:number;creditsPerBudgetUnit:number}}
@@ -92,10 +93,10 @@ export class CampaignPage {
   if(season.development?.status==='open'){const next=season.eventIndex+1;return {...view('Paddock',0,'Develop','Next: Round '+event.order+' · '+event.trackName,false),between:[...season.calendar.slice(0,next).map(round=>({label:'R'+round.order,country:this.eventCountry(round),state:'done' as const})),{label:'Develop',country:'',state:'develop' as const},...season.calendar.slice(next).map(round=>({label:'R'+round.order,country:this.eventCountry(round),state:'to-come' as const}))]};}
   if(!upcoming&&(race?.lifecycle==='finished'||season.lifecycle==='event-result-committed')){const laps=race?.totalLaps??Math.max(0,...(season.results.find(result=>result.eventId===event.eventId)?.result.classification.map(car=>car.laps)??[]));return view('Result',7,'Result',laps+' laps complete',false);}
   if(live&&race)return view('Live',6,'Race '+race.leaderLap+'/'+race.totalLaps,'Lap '+race.leaderLap+' of '+race.totalLaps,race.weather??brief?.weather);
-  if(live&&qualifying?.lifecycle==='grid-ready')return view('Result',5,'Grid','Grid set',qualifying.weather??brief?.weather);
+  if(live&&qualifying?.lifecycle==='grid-ready')return view('Result',5,'Grid','Waiting for lights out',qualifying.weather??brief?.weather);
   if(live&&qualifying?.lifecycle==='starting-tyres')return view('Live',4,'Tyres','Choose starting tyres',qualifying.weather??brief?.weather);
-  if(live&&qualifying){const session=Number(qualifying.session.slice(1))||1;return view('Live',session,qualifying.session,qualifying.session,qualifying.weather??brief?.weather);}
-  if(live)return this.lobbyLifecycle()==='qualifying'?view('Live',1,'Q1','Q1',brief?.weather):view('Live',6,'Race','Race',brief?.weather);
+  if(live&&qualifying){const session=Number(qualifying.session.slice(1))||1;return view('Live',session,qualifying.session,'Qualifying',qualifying.weather??brief?.weather);}
+  if(live)return this.lobbyLifecycle()==='qualifying'?view('Live',1,'Q1','Qualifying',brief?.weather):view('Live',6,'Race','Race',brief?.weather);
   return view('Paddock',0,'Prep',brief?.laps?brief.laps+' laps':'Set up and practise',brief?.weather);
  }
  readonly weekendSteps=weekendSteps;
@@ -150,7 +151,7 @@ export class CampaignPage {
  async setPaused(paused:boolean){const race=this.raceProgress();if(race)await this.run(async()=>{await this.request('/api/lobbies/'+race.sessionId+(paused?'/pause':'/resume'),{});});}
  safetyCarActive(){const race=this.raceProgress();return !!race&&(!!race.safetyCar||!!race.weatherReaction?.safetyCarActive);}
  raceTower():PublicClassification|null{const race=this.raceProgress(),rows=this.raceShown()??race?.classification;if(!race||!rows?.length)return null;
-  return {phase:race.phase+1,leaderLap:race.leaderLap,totalLaps:race.totalLaps,gapReference:'ahead',compact:true,rows:rows.map(car=>({position:car.position,driver:{id:car.driverId,code:car.driverId.slice(-2),name:car.name,team:{name:this.teamName(car.teamId),accent:'#ff685b'}},gap:car.gapToAhead,compound:car.compound,tyreAge:car.tyreAge,completedLaps:car.completedLaps,eligibleAtFinish:car.eligibleAtFinish,completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap,stopStatus:car.pitState==='in-pit-lane'?'in-pit-lane':'on-track'}))};}
+  return {phase:race.phase+1,leaderLap:race.leaderLap,totalLaps:race.totalLaps,gapReference:'ahead',compact:true,rows:rows.map(car=>({position:car.position,driver:{id:car.driverId,code:driverCode(car.name),name:car.name,team:{name:this.teamName(car.teamId),accent:'#ff685b'}},gap:car.gapToAhead,compound:car.compound,tyreAge:car.tyreAge,completedLaps:car.completedLaps,eligibleAtFinish:car.eligibleAtFinish,completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap,stopStatus:car.pitState==='in-pit-lane'?'in-pit-lane':'on-track'}))};}
  /** Cars this device controls; the TV controls none, so it highlights nothing. */
  ownCars(){const own=this.controlledTeams();return (this.raceProgress()?.classification??[]).filter(car=>own.includes(car.teamId)).map(car=>car.driverId);}
  /** The last resolved window: kept on screen while the next one is open, and its calls arrive once playback ends. */
@@ -193,7 +194,7 @@ export class CampaignPage {
  isHumanTeam(teamId:string){return !!this.teamClaim(teamId)?.playerId;}
  paddockTeams(teams:Team[]){return [...teams.filter(team=>this.isHumanTeam(team.teamId)),...teams.filter(team=>!this.isHumanTeam(team.teamId))];}
  paddockStatus(teamId:string){
-  if(!this.isHumanTeam(teamId))return this.lobbyLifecycle()==='lobby'?null:{label:'AI · Ready',tone:'locked'};
+  if(!this.isHumanTeam(teamId))return {label:'AI · Ready',tone:'locked'};
   const row=this.awaitingRow(teamId);if(!row||this.awaiting()?.stage==='lobby')return null;
   return {label:row.step+' · '+row.status+(row.status==='Locked'?'':' · '+this.idleLabel(row)),tone:row.status.toLowerCase()};
  }

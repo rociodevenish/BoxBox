@@ -22,12 +22,14 @@ test('Awaiting decisions and the paddock board follow several players live',asyn
  const ferrari=await joinAs(browser,origin,invitation,'Ferrari guest','Ferrari');const williams=await joinAs(browser,origin,invitation,'Williams guest','Williams');
  try{
   await page.goto(campaign);const management=page.getByRole('region',{name:'Race Control',exact:true});
+  await expect(page.getByRole('article',{name:'Audi lobby status',exact:true}).locator('.team-status')).toHaveText('AI · Ready');
   await management.getByRole('button',{name:'Approve Ferrari',exact:true}).click();await management.getByRole('button',{name:'Approve Williams',exact:true}).click();await management.getByRole('button',{name:'Begin event preparation',exact:true}).click();
 
   const awaiting=page.getByRole('region',{name:'Awaiting decisions',exact:true}),headline=awaiting.getByRole('status');
   const row=(name:string)=>awaiting.getByRole('listitem',{name:name+' decision status',exact:true});
   await expect(headline).toHaveText('Waiting on McLaren, Ferrari and Williams');
   await expect(awaiting.getByRole('listitem')).toHaveCount(3);
+  await expect(page.locator('.stage-main > *').first()).toHaveAttribute('aria-label','Awaiting decisions');
   await expect(row('Ferrari')).toContainText('Setup');await expect(row('Ferrari')).toContainText('Deciding');
 
   const board=page.getByRole('region',{name:'Event overview',exact:true});await expect(board.getByRole('heading',{name:'Paddock board',exact:true})).toBeVisible();
