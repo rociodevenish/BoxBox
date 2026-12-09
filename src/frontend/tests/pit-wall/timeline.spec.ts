@@ -20,10 +20,10 @@ test('Qualifying playback stays in step across devices and a reconnect catches u
  const config=await(await request.get('/api/auth/config')).json();const login=await request.post(config.emulatorUrl+'/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+config.apiKey,{data:{email,password,returnSecureToken:true}});const headers={Authorization:'Bearer '+(await login.json()).idToken};
  // Expiring the window lets temporary AI lock the open team, which resolves Q1.
  expect((await request.post('http://127.0.0.1:'+apiPort+'/__test/clock',{data:{seconds:3600}})).ok()).toBeTruthy();
- // The fixture clock is frozen; give both devices one server clock that runs in real time from the resolve.
- let resolvedAt=0;
- for(const device of [page,second])await device.route('**/api/lobbies/*/phase-timeline',async route=>{const response=await route.fetch();const body=await response.json();body.serverTimeUtc=new Date(Date.parse(body.serverTimeUtc)+Date.now()-resolvedAt).toISOString();await route.fulfill({response,json:body});});
- await request.post('/api/lobbies/'+weekend+'/pause',{headers,data:{}});resolvedAt=Date.now();await request.post('/api/lobbies/'+weekend+'/resume',{headers,data:{}});
+ // The fixture clock is frozen; give both devices one server clock that runs in real time from the first calibration.
+ let startedAt=0;
+ for(const device of [page,second])await device.route('**/api/lobbies/*/phase-timeline',async route=>{const response=await route.fetch();const body=await response.json();startedAt||=Date.now();body.serverTimeUtc=new Date(Date.parse(body.serverTimeUtc)+Date.now()-startedAt).toISOString();await route.fulfill({response,json:body});});
+ await request.post('/api/lobbies/'+weekend+'/pause',{headers,data:{}});await request.post('/api/lobbies/'+weekend+'/resume',{headers,data:{}});
  await expect.poll(async()=>(await request.get('/api/lobbies/'+weekend+'/phase-timeline')).status()).toBe(200);
  const position=await(await request.get('/api/lobbies/'+weekend+'/phase-timeline')).json();
  expect(position.timeline.phase).toBe('Q1');expect(position.timeline.events.length).toBeGreaterThan(22);
