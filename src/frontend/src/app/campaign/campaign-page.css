@@ -37,3 +37,4 @@ header h1{overflow-wrap:anywhere}#campaign-name-help{max-width:480px;font-size:.
 :is(.circuit-header,.pit-wall-stage) :is(button,a,summary){min-height:44px;box-sizing:border-box}:is(.circuit-header,.pit-wall-stage) :is(button,a){display:inline-flex;align-items:center;justify-content:center}:is(.circuit-header,.pit-wall-stage) p a{min-height:0;display:inline}
 @media(max-width:900px){.pit-wall-stage{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.circuit-header{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'copy mode' 'image image' 'tracker tracker';padding:14px}.weekend-tracker{grid-template-columns:minmax(0,1fr)}.weekend-tracker li:not(.current){display:none}}
+.side-standings ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}.side-standings li{display:grid;grid-template-columns:2ch minmax(0,1fr) auto;gap:10px;padding:6px 8px;border-radius:6px}.side-standings li.own-team{background:#183534;outline:1px solid #57cbb5}

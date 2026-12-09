@@ -50,6 +50,20 @@ public sealed class CampaignTests
         var after=(await retry.GetFromJsonAsync<CampaignSnapshot>($"/api/campaigns/{id}?deviceId={device}"))!;Assert.Equal("active-weekend",after.Lifecycle);Assert.Equal(weekend,after.WeekendId);
         Assert.Equal(context,(await retry.GetFromJsonAsync<QualifyingPublicSnapshot>($"/api/lobbies/{weekend}/qualifying"))!.SessionId);
     }
+    [Fact]
+    public async Task Public_preparation_tells_the_race_length()
+    {
+        var token=await LobbyTests.Identity(false);
+        await using var server=LobbyTests.Server();using var client=server.CreateClient();client.DefaultRequestHeaders.Authorization=new("Bearer",token);
+        var created=await client.PostAsJsonAsync("/api/campaigns",new CreateCampaignInput(Guid.NewGuid().ToString(),"Host",Laps:10));created.EnsureSuccessStatusCode();
+        var joined=(await created.Content.ReadFromJsonAsync<CampaignJoined>())!;var weekend=joined.Campaign.WeekendId;
+        (await client.PostAsJsonAsync($"/api/lobbies/{weekend}/claims",new ClaimTeamInput("team-01",joined.Weekend.Membership.DeviceId))).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync($"/api/campaigns/{joined.Campaign.CampaignId}/prepare",new{})).EnsureSuccessStatusCode();
+        using var anonymous=server.CreateClient();
+        var preparation=JsonDocument.Parse(await anonymous.GetStringAsync($"/api/lobbies/{weekend}/preparation"));
+        Assert.Equal(10,preparation.RootElement.GetProperty("laps").GetInt32());
+    }
+
     [Theory]
     [InlineData(1,false)]
     [InlineData(1,true)]

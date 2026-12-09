@@ -27,11 +27,11 @@ test('Pit Wall header and mode follow the weekend on one live connection',async(
  await expect(header.getByRole('heading',{name:'Autodromo Nazionale Monza',exact:true})).toBeVisible();await expect(header.getByText('Autodromo Nazionale Monza')).toHaveCount(1);
  await expect.poll(()=>header.locator('img').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBeTruthy();
  await expect(traits).toHaveCount(3);
- await expect(now).toHaveText(/^Set up and practise · (Dry|Rain|Wet track)$/);
+ await expect(now).toHaveText(/^6 laps · (Dry|Rain|Wet track)$/);
  await expect(steps).toHaveText(tracker('Prep',0));await expect(steps.nth(0)).toHaveAttribute('aria-current','step');
  await expect(page.locator('.pit-wall-stage .stage-main')).toBeVisible();await expect(page.locator('.pit-wall-stage .stage-side')).toBeVisible();
  await phone(page,'prep');
- await page.getByRole('region',{name:'Your next step',exact:true}).getByRole('link',{name:'Prepare McLaren',exact:true}).click();await page.getByRole('button',{name:'Complete weekend preparation',exact:true}).click();await expect(page).toHaveURL(campaign);
+ await page.getByRole('button',{name:'Complete weekend preparation',exact:true}).click();await expect(page.getByRole('region',{name:'Preparation summary',exact:true})).toBeVisible();await expect(page).toHaveURL(campaign);
  const sockets:string[]=[];page.on('websocket',socket=>{if(socket.url().includes('/hubs/race'))sockets.push(socket.url());});
  await page.goto(campaign);await page.getByRole('button',{name:'Start weekend',exact:true}).click();
  await expect(mode).toHaveText('Live');await expect(steps).toHaveText(tracker('Q1',1));await expect(steps.nth(1)).toHaveAttribute('aria-current','step');await expect(now).toHaveText(/^Q1 · (Dry|Rain|Wet track)$/);

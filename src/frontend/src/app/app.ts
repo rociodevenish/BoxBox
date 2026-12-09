@@ -10,6 +10,7 @@ import { ResultsGallery } from "./gallery/results-gallery";
 import { RacePage } from './race/race-page';
 import { ControllerGallery } from "./gallery/controller-gallery";
 import { Component, signal } from "@angular/core";
+import {apiUrl} from './api-url';
 import { TimingTower } from "./ui/timing/timing-tower";
 import { publicRace } from "./gallery/public-race-fixtures";
 import { DriverCard } from "./ui/driver-card";
@@ -29,6 +30,7 @@ export class App {
     }
     const view=new URLSearchParams(location.search).get('view');
     if(location.pathname==='/'&&['public','controller','results'].includes(view??''))history.replaceState(null,'','/dev/gallery'+location.search+location.hash);
+    if(this.preparationView)void this.redirectPreparation();
   }
   readonly accountView=location.pathname==='/login'||location.pathname==='/shared/create';
   readonly galleryView=location.pathname==='/dev/gallery'||(location.pathname==='/'&&['public','controller','results'].includes(new URLSearchParams(location.search).get('view')??''));
@@ -36,6 +38,16 @@ export class App {
   readonly campaignView=location.pathname.startsWith('/campaigns');
   readonly qualifyingView=location.pathname.startsWith('/qualifying/');
   readonly preparationView=location.pathname.startsWith('/preparation/');
+  readonly preparationReady=signal(false);
+  // Campaign weekends prepare on the Pit Wall; the old page stays only for lobbies outside a campaign.
+  private async redirectPreparation(){
+    const id=location.pathname.split('/')[2],query=new URLSearchParams(location.search);
+    try{
+      const response=await fetch(apiUrl('/api/lobbies/'+encodeURIComponent(id)),{cache:'no-store'});const lobby=response.ok?await response.json() as {campaignId?:string|null}:null;
+      if(lobby?.campaignId){location.replace('/campaigns/'+encodeURIComponent(lobby.campaignId)+(!query.has('team')&&!query.has('open')&&query.get('shared')!=='1'?'/tv':''));return;}
+    }catch{}
+    this.preparationReady.set(true);
+  }
   readonly openView=location.pathname.startsWith('/shared/open/');
   readonly sharedView = location.pathname.startsWith('/shared/');
   readonly raceView = location.pathname.startsWith('/race/');

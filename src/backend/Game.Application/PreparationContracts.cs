@@ -18,7 +18,8 @@ public record PracticeSnapshot(string ModelVersion, WeekendSetup Setup, string C
 public record SetupCommand(string CommandId, long? Revision, long? AssignmentRevision, WeekendSetup? Setup);
 public record PreparationPublicSnapshot(string SessionId, long Revision, string Lifecycle, CircuitPreset Circuit,
     IReadOnlyList<string> TeamIds, IReadOnlyList<PreparationReadiness> Readiness,
-    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] CurrentWeather? Weather=null);
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] CurrentWeather? Weather=null,
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? Laps=null);
 public record PreparationTeamSnapshot(string SessionId, string TeamId, long Revision, long AssignmentRevision,
     string Lifecycle, WeekendSetup Setup, WeekendPreset Preset,
     string Summary, string ModelVersion, PracticeSnapshot? Assessment,PreparationGuidance Guidance,
