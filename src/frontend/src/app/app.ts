@@ -39,11 +39,10 @@ export class App {
   readonly campaignView=location.pathname.startsWith('/campaigns');
   readonly qualifyingView=location.pathname.startsWith('/qualifying/');
   readonly qualifyingReady=signal(!this.qualifyingView);
-  // Campaign qualifying calls are made in the Pit Wall dock; starting tyres still use the old page.
+  // Campaign qualifying, starting tyres included, plays on the Pit Wall; the page stays for lobbies outside a campaign.
   private async redirectQualifying(){
-    const id=location.pathname.split('/')[2];
-    const [campaignId,lifecycle]=await Promise.all([this.campaignOf(id),fetch(apiUrl('/api/lobbies/'+encodeURIComponent(id)+'/qualifying'),{cache:'no-store'}).then(async response=>response.ok?(await response.json() as {lifecycle?:string}).lifecycle:null).catch(()=>null)]);
-    if(campaignId&&lifecycle!=='starting-tyres'){location.replace('/campaigns/'+encodeURIComponent(campaignId));return;}
+    const campaignId=await this.campaignOf(location.pathname.split('/')[2]);
+    if(campaignId){location.replace('/campaigns/'+encodeURIComponent(campaignId));return;}
     this.qualifyingReady.set(true);
   }
   readonly preparationView=location.pathname.startsWith('/preparation/');
