@@ -20,7 +20,8 @@ public sealed record QualifyingPublicSnapshot(string SessionId,long Revision,str
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] bool? WetTyresEnabled=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Compounds=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<StartingCompoundSuitability>? Suitability=null,
-    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] CardImage? CircuitImage=null);
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] CardImage? CircuitImage=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] PhaseTimeline? Timeline=null);
 public sealed record QualifyingTeamSnapshot(string SessionId,string TeamId,long Revision,long AssignmentRevision,string Session,
     string Lifecycle,bool Locked,IReadOnlyList<QualifyingDriver> EligibleDrivers,IReadOnlyList<QualifyingChoice>? Choices,QualifyingAssistance? Assistance=null,string? Source=null,string? PolicyVersion=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] TeamWeatherForecast? Forecast=null,
