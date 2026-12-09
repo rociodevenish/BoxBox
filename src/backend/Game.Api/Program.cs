@@ -11,6 +11,8 @@ builder.Services.AddSignalR();
 builder.Services.AddSingleton<FirebaseIdentity>();
 builder.Services.AddSingleton<HouseholdSubscriptions>();
 builder.Services.AddSingleton<LobbyPresence>();
+builder.Services.AddSingleton<AwaitingStatus>();
+builder.Services.AddHostedService<AwaitingSweep>();
 builder.Services.AddSingleton<ISessionNotifications, SessionNotifications>();
 if(builder.Configuration["Weather:Policy"] is {Length:>0} weatherPolicy)
 {
@@ -77,7 +79,19 @@ app.Use(async (context, next) =>
         await context.Response.WriteAsJsonAsync(new { code = fault.Failure.ToString(), message = fault.Message, currentState=fault.CurrentState });
     }
 });
+app.Use(async(context,next)=>
+{
+    await next(context);
+    if(!HttpMethods.IsPost(context.Request.Method)||context.Response.StatusCode>=400||!context.Request.Path.StartsWithSegments("/api"))return;
+    var awaiting=context.RequestServices.GetRequiredService<AwaitingStatus>();
+    if(context.Request.Path.StartsWithSegments("/api/lobbies")&&context.GetRouteValue("id") is string session)
+    {
+        if(context.GetRouteValue("teamId") is string teamId)awaiting.RecordActivity(session,teamId);else awaiting.Watch(session);
+    }
+    await awaiting.PublishChanged();
+});
 app.MapLobbyEndpoints();
+app.MapGet("/api/lobbies/{id}/awaiting",(string id,AwaitingStatus awaiting)=>awaiting.Snapshot(id));
 app.MapCampaignEndpoints();
 app.MapPreparationEndpoints();
 app.MapQualifyingEndpoints();
