@@ -50,20 +50,25 @@ public sealed partial class CampaignCoordinator
    var opportunity=CurrentDevelopment(record)??throw new SessionFault(SessionFailure.Conflict,"Open development first.");
    if(opportunity.Closed||opportunity.Id!=input.OpportunityId||opportunity.Revision!=input.Revision)throw new SessionFault(SessionFailure.Conflict,"Development changed. Refresh before automatic choices.");
    if((record.DevelopmentCloses??[]).Any(c=>c.CommandId==commandId)||(record.DevelopmentChoices??[]).Any(c=>c.DraftCommandId==commandId||c.CommitCommandId==commandId)||opportunity.Receipts.Any(r=>r.CommandId==commandId)||opportunity.Decisions.Any(d=>d.CommandId==commandId))throw new SessionFault(SessionFailure.Conflict,"Command identity already belongs to another operation.");
-   var completed=new List<string>();var ledger=CampaignEconomy.Ledger(record);
-   foreach(var team in record.Teams.OrderBy(t=>t.TeamId,StringComparer.Ordinal))
-   {
-    if(opportunity.Drafts[team.TeamId].Revision!=0||opportunity.Decisions.Any(d=>d.TeamId==team.TeamId)||weekends.CampaignPersonnelAssigned(record.Calendar[record.PreparationEventIndex!.Value].SessionId,team.TeamId))continue;
-    var observation=ObserveDevelopment(record,team.TeamId);var plan=DevelopmentDecisionPolicy.Evaluate(observation);var revision=opportunity.Revision;
-    string Command(string purpose)=>new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(commandId+"/"+team.TeamId+"/"+purpose))[..16]).ToString("D");
-    var draft=Command("draft");var commit=Command("commit");
-    opportunity=PermanentDevelopment.Edit(opportunity,team.TeamId,new(draft,opportunity.Id,revision,plan.ActionKind,plan.OptionId,plan.QuoteId,Package:plan.Package,Refinement:plan.Refinement,Rush:plan.Rush),DevelopmentStaff(record,team.TeamId,plan.OptionId),developmentControls,NewRisk,DevelopmentLibrary(record,team.TeamId));
-    var accepted=PermanentDevelopment.Commit(opportunity,ledger,team.TeamId,new(commit,opportunity.Id,opportunity.Revision,opportunity.Drafts[team.TeamId].Revision,plan.QuoteId),DevelopmentStaff(record,team.TeamId,plan.OptionId),"unclaimed-ai");
-    opportunity=accepted.State;ledger=accepted.Ledger;
-    record=record with{DevelopmentChoices=[..record.DevelopmentChoices??[],new(team.TeamId,opportunity.Id,"unclaimed-ai",revision,observation,plan,draft,commit)]};completed.Add(team.TeamId);
-   }
-   record=WithDevelopment(record,opportunity) with{DevelopmentAutomaticCommands=[..record.DevelopmentAutomaticCommands??[],new(commandId,input.OpportunityId,input.Revision,completed.ToArray())]};
-   record=record.Acquisition is {} acquisition?record with{Acquisition=acquisition with{Ledger=ledger}}:record with{PresetLedger=ledger.ToArray()};Write(id,saved.Version,record);return Project(record);
+   var untouched=record.Teams.Select(t=>t.TeamId).Where(team=>opportunity.Drafts[team].Revision==0&&!opportunity.Decisions.Any(d=>d.TeamId==team)&&!weekends.CampaignPersonnelAssigned(record.Calendar[record.PreparationEventIndex!.Value].SessionId,team));
+   record=DevelopWithPolicy(record,commandId,untouched,_=>"unclaimed-ai");Write(id,saved.Version,record);return Project(record);
   }
+ }
+ /// <summary>Commits the development policy's plan for each listed team and records the choices under one automatic command.</summary>
+ private CampaignRecord DevelopWithPolicy(CampaignRecord record,string commandId,IEnumerable<string> teams,Func<string,string> source)
+ {
+  var opportunity=CurrentDevelopment(record)!;var startRevision=opportunity.Revision;var completed=new List<string>();var ledger=CampaignEconomy.Ledger(record);
+  foreach(var team in teams.Order(StringComparer.Ordinal).ToArray())
+  {
+   var observation=ObserveDevelopment(record,team);var plan=DevelopmentDecisionPolicy.Evaluate(observation);var revision=opportunity.Revision;
+   string Command(string purpose)=>new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(commandId+"/"+team+"/"+purpose))[..16]).ToString("D");
+   var draft=Command("draft");var commit=Command("commit");
+   opportunity=PermanentDevelopment.Edit(opportunity,team,new(draft,opportunity.Id,revision,plan.ActionKind,plan.OptionId,plan.QuoteId,Package:plan.Package,Refinement:plan.Refinement,Rush:plan.Rush),DevelopmentStaff(record,team,plan.OptionId),developmentControls,NewRisk,DevelopmentLibrary(record,team));
+   var accepted=PermanentDevelopment.Commit(opportunity,ledger,team,new(commit,opportunity.Id,opportunity.Revision,opportunity.Drafts[team].Revision,plan.QuoteId),DevelopmentStaff(record,team,plan.OptionId),source(team));
+   opportunity=accepted.State;ledger=accepted.Ledger;
+   record=record with{DevelopmentChoices=[..record.DevelopmentChoices??[],new(team,opportunity.Id,source(team),revision,observation,plan,draft,commit)]};completed.Add(team);
+  }
+  record=WithDevelopment(record,opportunity) with{DevelopmentAutomaticCommands=[..record.DevelopmentAutomaticCommands??[],new(commandId,opportunity.Id,startRevision,completed.ToArray())]};
+  return record.Acquisition is {} acquisition?record with{Acquisition=acquisition with{Ledger=ledger}}:record with{PresetLedger=ledger.ToArray()};
  }
 }

@@ -9,7 +9,7 @@ public sealed record AwaitingSnapshot(string SessionId,long Revision,string Stag
 /// Per-team Locked/Deciding/Idle status for human teams, built only from public projections so no decision values can leak.
 /// Activity and stage-start times are transport state held in memory, like <see cref="LobbyPresence"/>.
 /// </summary>
-public sealed class AwaitingStatus(SessionCoordinator sessions,TimeProvider clock,IHubContext<RaceHub> hub,IConfiguration configuration,ILogger<AwaitingStatus> logger)
+public sealed class AwaitingStatus(SessionCoordinator sessions,CampaignCoordinator campaigns,TimeProvider clock,IHubContext<RaceHub> hub,IConfiguration configuration,ILogger<AwaitingStatus> logger)
 {
  private sealed class Tracked{public string Stage="";public DateTimeOffset StageStart;public long Revision;public string Published="";public readonly Dictionary<string,DateTimeOffset> Activity=[];}
  private readonly object gate=new();
@@ -26,7 +26,8 @@ public sealed class AwaitingStatus(SessionCoordinator sessions,TimeProvider cloc
   {
    var state=Track(session);
    if(state.Stage!=stage){state.Stage=stage;state.StageStart=now;}
-   var rows=lobby.RequiredTeams.Select(teamId=>
+   var required=stage=="development"?lobby.Teams.Where(t=>t.PlayerId is not null).Select(t=>t.TeamId).ToArray():lobby.RequiredTeams;
+   var rows=required.Select(teamId=>
    {
     var (step,locked)=teams.GetValueOrDefault(teamId,("Ready",true));var name=lobby.Teams.FirstOrDefault(t=>t.TeamId==teamId)?.ConstructorName??teamId;
     if(locked)return new AwaitingTeam(teamId,name,step,"Locked",0,null);
@@ -80,6 +81,8 @@ public sealed class AwaitingStatus(SessionCoordinator sessions,TimeProvider cloc
     var step=race.Lifecycle=="finished"?"Finished":$"Race window {race.Phase}";
     return($"race:{race.Phase}:{race.WindowRevision}",(race.Readiness??[]).ToDictionary(t=>t.TeamId,t=>(step,!open||t.Locked)));
    }
+   case "lobby" when lobby.CampaignId is {} campaign&&campaigns.PendingDevelopment(campaign,lobby.SessionId) is {} development:
+    return("development",development.ToDictionary(r=>r.TeamId,r=>(r.Committed?"Done for this round":"Developing",r.Committed)));
    default:return(lobby.Lifecycle,[]);
   }
  }

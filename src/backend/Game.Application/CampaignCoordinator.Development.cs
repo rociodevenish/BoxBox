@@ -13,6 +13,16 @@ public sealed partial class CampaignCoordinator
   var ready=record.Teams.Select(t=>new DevelopmentReadiness(t.TeamId,opportunity.Decisions.Any(d=>d.TeamId==t.TeamId),opportunity.Decisions.SingleOrDefault(d=>d.TeamId==t.TeamId)?.Source??"awaiting-choice")).ToArray();
   return new(opportunity.Id,opportunity.FromEventId,opportunity.TargetEventId,opportunity.Closed?"closed":"open",ready,!opportunity.Closed&&ready.All(t=>t.Committed),opportunity.Revision);
  }
+ /// <summary>Per-team development readiness while the round that opens <paramref name="sessionId"/> is still in Develop; otherwise null.</summary>
+ public IReadOnlyList<DevelopmentReadiness>? PendingDevelopment(string campaignId,string sessionId)
+ {
+  lock(gate)
+  {
+   var record=ReadOptional(campaignId)?.Record;
+   if(record?.PreparationEventIndex is not {} index||record.Calendar[index].SessionId!=sessionId||!DevelopmentPending(record))return null;
+   return DevelopmentProjection(record)!.Readiness;
+  }
+ }
  private static DevelopmentPersonnel DevelopmentStaff(CampaignRecord record,string teamId,string? optionId=null)
  {
   if(record.Acquisition is not {} acquisition)return new("preset-development-neutral-v1",0,0,0,0);
