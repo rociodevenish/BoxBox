@@ -40,7 +40,7 @@ test('shared household retains expensive preseason spending, rejects overspend a
    await post('/api/lobbies/'+first+'/'+(state.lifecycle==='phase-result'?'continue':'advance-due'),{commandId:randomUUID(),phase:state.phase,windowRevision:state.windowRevision});
   }else{
    await post('/api/lobbies/'+first+'/pause',{});await post('/api/lobbies/'+first+'/resume',{});
-   const q=await get('/api/lobbies/'+first+'/qualifying');if(q.lifecycle==='session-result')await post('/api/lobbies/'+first+'/qualifying/continue',{commandId:randomUUID(),phase:Number(q.session.substring(1)),windowRevision:q.windowRevision});
+   const q=await get('/api/lobbies/'+first+'/qualifying');if(q.lifecycle==='awaiting-decisions'&&!q.paused)await post('/api/lobbies/'+first+'/qualifying/finish',{commandId:randomUUID(),phase:Number(q.session.substring(1)),windowRevision:q.windowRevision});else if(q.lifecycle==='session-result')await post('/api/lobbies/'+first+'/qualifying/continue',{commandId:randomUUID(),phase:Number(q.session.substring(1)),windowRevision:q.windowRevision});
   }
   if(i===39)throw new Error('Actual first weekend did not finish');
  }
