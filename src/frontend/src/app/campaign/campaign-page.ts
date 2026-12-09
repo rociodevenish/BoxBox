@@ -152,7 +152,7 @@ export class CampaignPage {
  safetyCarActive(){const race=this.raceProgress();return !!race&&(!!race.safetyCar||!!race.weatherReaction?.safetyCarActive);}
  raceTower():PublicClassification|null{const race=this.raceProgress(),rows=this.raceShown()??race?.classification;if(!race||!rows?.length)return null;
   return {phase:race.phase+1,leaderLap:race.leaderLap,totalLaps:race.totalLaps,gapReference:'ahead',compact:true,rows:rows.map(car=>({position:car.position,driver:{id:car.driverId,code:driverCode(car.name),name:car.name,team:{name:this.teamName(car.teamId),accent:'#ff685b'}},gap:car.gapToAhead,compound:car.compound,tyreAge:car.tyreAge,completedLaps:car.completedLaps,eligibleAtFinish:car.eligibleAtFinish,completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap,stopStatus:car.pitState==='in-pit-lane'?'in-pit-lane':'on-track'}))};}
- /** Cars this device controls; the TV controls none, so it highlights nothing. */
+ timelineOwnCars(timeline:PhaseTimeline){if(this.tv)return [];const own=this.controlledTeams();return (timeline.result.classification as {entryId:string;teamId:string}[]).filter(row=>own.includes(row.teamId)).map(row=>row.entryId);}
  ownCars(){const own=this.controlledTeams();return (this.raceProgress()?.classification??[]).filter(car=>own.includes(car.teamId)).map(car=>car.driverId);}
  /** The last resolved window: kept on screen while the next one is open, and its calls arrive once playback ends. */
  qualifyingResult(){

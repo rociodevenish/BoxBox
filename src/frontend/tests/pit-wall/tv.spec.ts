@@ -59,6 +59,8 @@ test('TV view shows the shared Pit Wall beside a host and a player without the p
   const position=await(await request.get('/api/lobbies/'+weekend+'/phase-timeline')).json();
   for(const device of [page,tv])await expect(device.getByRole('region',{name:'Q1 playback',exact:true})).toBeVisible();
   await expect(feedOf(tv).first()).toHaveText(position.timeline.events[0].text);
+  await expect(tv.locator(".feed li.own, .spotlight strong.own")).toHaveCount(0);
+  await expect(page.locator(".feed li.own").first()).toBeAttached({timeout:position.timeline.durationMs});
   const [a,b]=await Promise.all([sample(page),sample(tv)]);expect(Math.abs(a.count-b.count)).toBeLessThanOrEqual(1);
   await neutral(tv);
   await tv.screenshot({path:captures+'/s21-10-tv-live-1920.png',fullPage:true});
