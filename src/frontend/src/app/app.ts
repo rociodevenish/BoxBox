@@ -57,11 +57,11 @@ export class App {
   private async campaignOf(id:string){
     try{const response=await fetch(apiUrl('/api/lobbies/'+encodeURIComponent(id)),{cache:'no-store'});return response.ok?(await response.json() as {campaignId?:string|null}).campaignId??null:null;}catch{return null;}
   }
-  readonly raceReady=signal(!/^\/race\/display\/[^/]+$/.test(location.pathname));
-  // A campaign weekend's shared screen is the Pit Wall TV view; the race display stays for lobbies outside a campaign.
+  readonly raceReady=signal(!/^\/race\/(display|controller)\/[^/]+$/.test(location.pathname));
+  // A campaign race plays on the Pit Wall (the TV view for the shared screen); the race pages stay for lobbies outside a campaign.
   private async redirectRaceDisplay(){
-    if(this.raceReady())return;const campaignId=await this.campaignOf(location.pathname.split('/')[3]);
-    if(campaignId){location.replace('/campaigns/'+encodeURIComponent(campaignId)+'/tv');return;}
+    if(this.raceReady())return;const [,,view,id]=location.pathname.split('/');const campaignId=await this.campaignOf(id);
+    if(campaignId){location.replace('/campaigns/'+encodeURIComponent(campaignId)+(view==='display'?'/tv':''));return;}
     this.raceReady.set(true);
   }
   readonly manageView=location.pathname.startsWith('/shared/manage/');

@@ -170,7 +170,7 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
             session.Configuration.Laps, state.Time, Array.AsReadOnly(rows), session.Events, session.Presentation,
             state.Finished ? 0 : session.Configuration.Incidents is null ? Math.Min(5, session.Configuration.Laps - state.LeaderLap)
                 : Math.Round(Math.Min(session.Configuration.NormalPhaseLaps??5,Math.Max(0,session.Configuration.Laps-state.Classification.Where(row=>row.RetirementTime is null&&row.FinishTime is null).Select(row=>row.Laps+row.Progress).DefaultIfEmpty(session.Configuration.Laps).Max())),3),
-            Array.AsReadOnly(session.RequiredTeams.Select(team => new TeamReadiness(team, session.Locks.ContainsKey(team))).ToArray()),session.Paused || session.StorageError, session.DecisionDeadlineUtc, session.PausedRemainingSeconds, session.TimingPolicy, clock.GetUtcNow(), session.LastDecisionSources,PublicControl(session),Progress(session).PresentationDeadline,Progress(session).PresentationRemaining,session.WindowRevision,ProjectOpening(session),ProjectSafetyCar(session),state.Weather,session.Configuration.WetTyres is null?null:true,state.WeatherReaction);
+            Array.AsReadOnly(session.RequiredTeams.Select(team => new TeamReadiness(team, session.Locks.ContainsKey(team))).ToArray()),session.Paused || session.StorageError, session.DecisionDeadlineUtc, session.PausedRemainingSeconds, session.TimingPolicy, clock.GetUtcNow(), session.LastDecisionSources,PublicControl(session),Progress(session).PresentationDeadline,Progress(session).PresentationRemaining,session.WindowRevision,ProjectOpening(session),ProjectSafetyCar(session),state.Weather,session.Configuration.WetTyres is null?null:true,state.WeatherReaction,RaceTimeline(session)?.Public(clock.GetUtcNow()));
     }
     private static PublicGap ProjectGap(TimingGap gap) => gap.Laps > 0 ? new("laps", Laps: gap.Laps)
         : gap.Seconds is { } seconds ? new("time", seconds) : new("unavailable");
@@ -297,6 +297,7 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
     }    private void CompleteResolution(Session session, IReadOnlyDictionary<string, DriverDecision> complete, double decisionMilliseconds)
     {
             var resolutionStarted = Stopwatch.GetTimestamp();
+            var fromLap=session.Engine.GetState().LeaderLap;
             var operation=session.WindowKind??"Normal";
             var result = ResolveOperation(session.Engine,operation,complete);
             session.OperationKinds.Add(operation);
@@ -329,6 +330,7 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
                     +$" {entries} pit entries · {changes} tyre changes."};
             else if(operation=="SafetyCar")session.Presentation=session.Presentation with{Summary="Safety Car running complete. Racing resumes from current positions with a fresh normal decision window."};
             else if(result.Interruption is {} disruption)session.Presentation=session.Presentation with{Summary=$"Safety Car deployed: {disruption.Kind} observed at {disruption.Time:F1}s. Choose legal pit instructions."};
+            RecordRaceTimeline(session,operation,fromLap,fresh.Select(pair=>pair.item).ToArray(),selected.Select(pair=>pair.item).ToArray(),complete,result);
             session.Lifecycle = result.Finished ? "finished" : "phase-result"; session.Revision++;
             session.PresentationPhases.Add(session.Presentation.Cursor, session.Phase);
     }

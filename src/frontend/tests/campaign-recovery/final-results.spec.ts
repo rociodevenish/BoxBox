@@ -12,7 +12,7 @@ test('the final campaign event replaces all progression controls with final resu
  const finish=async(session:string)=>{
   for(let step=0;step<30;step++){
    await post('http://127.0.0.1:'+apiPort+'/__test/clock',{seconds:3600});const race=await request.get('/api/sessions/'+session);
-   if(race.ok()){const state=await race.json();if(state.lifecycle==='finished')return;await post('/api/lobbies/'+session+'/'+(state.lifecycle==='phase-result'?'continue':'advance-due'),{commandId:crypto.randomUUID(),phase:state.phase,windowRevision:state.windowRevision});}
+   if(race.ok()){const state=await race.json();if(state.lifecycle==='finished')return;await post('/api/lobbies/'+session+'/'+(state.lifecycle==='phase-result'?'continue':'race/finish'),{commandId:crypto.randomUUID(),phase:state.phase,windowRevision:state.windowRevision});}
    else{await post('/api/lobbies/'+session+'/pause');await post('/api/lobbies/'+session+'/resume');const qualifying=await(await request.get('/api/lobbies/'+session+'/qualifying')).json();if(qualifying.lifecycle==='awaiting-decisions'&&!qualifying.paused)await post('/api/lobbies/'+session+'/qualifying/finish',{commandId:crypto.randomUUID(),phase:Number(qualifying.session.substring(1)),windowRevision:qualifying.windowRevision});else if(qualifying.lifecycle==='session-result')await post('/api/lobbies/'+session+'/qualifying/continue',{commandId:crypto.randomUUID(),phase:Number(qualifying.session.substring(1)),windowRevision:qualifying.windowRevision});}
   }throw new Error('Weekend did not finish');
  };

@@ -17,14 +17,13 @@ public sealed partial class SessionCoordinator
     private static ScheduledWakeup NewWakeup(Session session,string kind,DateTimeOffset due)=>new(session.Id,Guid.NewGuid().ToString("N"),kind,session.Phase,session.WindowRevision,due);
     partial void WindowOpened(Session session)
     {
-        if(session.DecisionDeadlineUtc is not {} deadline)return;
-        SaveProgress(session,Progress(session) with{Wakeup=NewWakeup(session,"decision",deadline),PresentationDeadline=null,PresentationRemaining=null});
+        SaveProgress(session,Progress(session) with{Wakeup=session.DecisionDeadlineUtc is {} deadline?NewWakeup(session,"decision",deadline):null,PresentationDeadline=null,PresentationRemaining=null});
     }
     partial void PhaseCommitted(Session session)
     {
         if(!lobbies.ContainsKey(session.Id))return;
         session.DeferNextWindow=true;
-        var deadline=clock.GetUtcNow().AddSeconds(PresentationSeconds);
+        var deadline=PlaybackEnd(session).AddSeconds(PresentationSeconds);
         SaveProgress(session,Progress(session) with{
             Wakeup=session.Paused||session.Lifecycle!="phase-result"?null:NewWakeup(session,"presentation",deadline),
             PresentationDeadline=session.Paused||session.Lifecycle!="phase-result"?null:deadline,

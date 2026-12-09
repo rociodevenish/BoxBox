@@ -9,11 +9,12 @@ public sealed record PhaseClassificationRow(int Position,string EntryId,string D
 public sealed record RevealedCall(string TeamId,string EntryId,string Call);
 public sealed record PhaseTimelineResult(IReadOnlyList<PhaseClassificationRow> Classification,IReadOnlyList<RevealedCall> RevealedCalls);
 /// <summary>One resolved phase as every screen plays it: events are due at <see cref="StartsAtUtc"/> plus their offset.</summary>
-public sealed record PhaseTimeline(string Phase,IReadOnlyList<int> Laps,DateTimeOffset StartsAtUtc,int DurationMs,IReadOnlyList<PhaseTimelineEvent> Events,PhaseTimelineResult Result)
+public sealed record PhaseTimeline(string Phase,IReadOnlyList<int> Laps,DateTimeOffset StartsAtUtc,int DurationMs,IReadOnlyList<PhaseTimelineEvent> Events,PhaseTimelineResult Result,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? PausedAtUtc=null)
 {
     public DateTimeOffset EndsAtUtc=>StartsAtUtc.AddMilliseconds(DurationMs);
     /// <summary>Calls stay hidden until playback ends so no screen learns them before the room sees the outcome.</summary>
-    public PhaseTimeline Public(DateTimeOffset now)=>now>=EndsAtUtc?this:this with{Result=Result with{RevealedCalls=[]}};
+    public PhaseTimeline Public(DateTimeOffset now)=>(PausedAtUtc??now)>=EndsAtUtc?this:this with{Result=Result with{RevealedCalls=[]}};
 }
 public sealed record PhaseTimelinePosition(DateTimeOffset ServerTimeUtc,int OffsetMs,IReadOnlyList<PhaseTimelineEvent> Feed,PhaseTimeline Timeline);
 /// <summary>A candidate moment from a phase simulation; <see cref="Drama"/> ranks competing pace notes for the same car.</summary>
@@ -45,7 +46,7 @@ public static class PhaseTimelines
     }
     public static PhaseTimelinePosition Position(PhaseTimeline timeline,DateTimeOffset now)
     {
-        var offset=(int)Math.Clamp((now-timeline.StartsAtUtc).TotalMilliseconds,0,timeline.DurationMs);
+        var offset=(int)Math.Clamp(((timeline.PausedAtUtc??now)-timeline.StartsAtUtc).TotalMilliseconds,0,timeline.DurationMs);
         return new(now,offset,timeline.Events.Where(e=>e.AtMs<=offset).ToArray(),timeline.Public(now));
     }
 }

@@ -12,7 +12,9 @@ export class CallDock {
  /** Identifies the decision window; a new round discards choices made for the previous one. */
  readonly round=input('');
  /** Calls are saved and not being changed; the owner clears it on {@link change} and sets it again once a lock succeeds. */
- readonly locked=input(false);readonly busy=input(false);readonly error=input('');
+ readonly locked=input(false);
+ /** False where a lock is final, such as a race window that resolves on the last lock. */
+ readonly changeable=input(true);readonly busy=input(false);readonly error=input('');
  readonly lockCalls=output<DockCall[]>();readonly change=output<void>();
  private readonly choices=signal<Record<string,string>>({});
  readonly complete=computed(()=>this.cars().every(car=>car.decisions.every(decision=>!!this.choices()[this.key(car.entryId,decision.id)])));

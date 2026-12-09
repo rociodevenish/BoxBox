@@ -9,7 +9,8 @@ public sealed partial class SessionCoordinator
         lock(gate)
         {
             var lobby=RequireLobby(id);
-            if(lobby.Race is not null||!lobby.ModuleState.ContainsKey(QualifyingModule))return null;
+            if(lobby.Race is {} race)return CurrentRaceTimeline(race);
+            if(!lobby.ModuleState.ContainsKey(QualifyingModule))return null;
             return ReadQualifying(lobby).Timeline is {} timeline?PhaseTimelines.Position(timeline,clock.GetUtcNow()):null;
         }
     }

@@ -45,7 +45,7 @@ test('Pit Wall header and mode follow the weekend on one live connection',async(
   if(race.ok()){
    const state=await race.json();if(state.lifecycle==='finished')break;
    if(!raceSeen){raceSeen=true;await expect(mode).toHaveText('Live');await expect(steps).toHaveText(tracker(/^Race \d+\/6$/,6));await expect(now).toHaveText(/^Lap \d+ of 6 · (Dry|Rain|Wet track)$/);await phone(page,'race');}
-   const action=state.lifecycle==='phase-result'?'continue':'advance-due';
+   const action=state.lifecycle==='phase-result'?'continue':'race/finish';
    const result=await request.post('/api/lobbies/'+weekend+'/'+action,{headers,data:{commandId:randomUUID(),phase:state.phase,windowRevision:state.windowRevision}});expect(result.ok(),await result.text()).toBeTruthy();
   }else{
    await request.post('/api/lobbies/'+weekend+'/pause',{headers,data:{}});await request.post('/api/lobbies/'+weekend+'/resume',{headers,data:{}});

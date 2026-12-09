@@ -17,7 +17,7 @@ public sealed partial class SessionCoordinator
             session.FrozenOpponents=FreezeSafetyCar(session,session.Drivers.Select(driver=>driver.Team).Distinct().Where(team=>!session.RequiredTeams.Contains(team)));
         }
         session.TimingPolicy=BuildTimingPolicy(lobby,session.RequiredTeams);
-        session.DecisionDeadlineUtc=clock.GetUtcNow().AddSeconds(session.TimingPolicy.EffectiveSeconds);
+        session.DecisionDeadlineUtc=Clockless(session)?null:clock.GetUtcNow().AddSeconds(session.TimingPolicy.EffectiveSeconds);
         session.PausedRemainingSeconds=null;
         session.FrozenTimeoutDecisions=OpponentScript.Freeze(session.Engine,session.RequiredTeams,session.Configuration.Laps,session.ScriptVersion,session.Configuration.WetTyres is not null).ToDictionary();
         if(session.WindowKind=="SafetyCar")session.FrozenTimeoutDecisions=FreezeSafetyCar(session,session.RequiredTeams).ToDictionary();

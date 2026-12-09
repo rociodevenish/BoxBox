@@ -119,7 +119,7 @@ public sealed partial class SessionCoordinator
         if((session.Engine.GetState().WeatherReaction is not null || session.WindowKind!="SafetyCar"&&session.Engine.GetState().Interruption is not null)&&session.Lifecycle!="finished")
         {
             OpenHouseholdWindow(session);session.DeferNextWindow=true;
-            if(session.RequiredTeams.Length==0)
+            if(session.Lifecycle=="awaiting-decisions"&&session.RequiredTeams.Length==0)
             {
                 CompleteResolution(session,session.FrozenOpponents,0);
                 CommitResolvedPhase(session,null,null);

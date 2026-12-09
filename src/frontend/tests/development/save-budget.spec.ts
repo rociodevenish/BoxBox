@@ -37,7 +37,7 @@ test('shared household retains expensive preseason spending, rejects overspend a
   const race=await request.get('/api/sessions/'+first);
   if(race.ok()){
    const state=await race.json();if(state.lifecycle==='finished')break;
-   await post('/api/lobbies/'+first+'/'+(state.lifecycle==='phase-result'?'continue':'advance-due'),{commandId:randomUUID(),phase:state.phase,windowRevision:state.windowRevision});
+   await post('/api/lobbies/'+first+'/'+(state.lifecycle==='phase-result'?'continue':'race/finish'),{commandId:randomUUID(),phase:state.phase,windowRevision:state.windowRevision});
   }else{
    await post('/api/lobbies/'+first+'/pause',{});await post('/api/lobbies/'+first+'/resume',{});
    const q=await get('/api/lobbies/'+first+'/qualifying');if(q.lifecycle==='awaiting-decisions'&&!q.paused)await post('/api/lobbies/'+first+'/qualifying/finish',{commandId:randomUUID(),phase:Number(q.session.substring(1)),windowRevision:q.windowRevision});else if(q.lifecycle==='session-result')await post('/api/lobbies/'+first+'/qualifying/continue',{commandId:randomUUID(),phase:Number(q.session.substring(1)),windowRevision:q.windowRevision});

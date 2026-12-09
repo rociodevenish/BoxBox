@@ -7,6 +7,7 @@ public static class LobbyEndpoints
  {
   app.MapGet("/api/lobbies/{id}/presence",(string id,SessionCoordinator sessions,LobbyPresence presence)=>{_=sessions.LobbyPublic(id);return presence.Snapshot(id);});
   app.MapPost("/api/lobbies/{id}/continue",async(string id,DueTransitionInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>await sessions.ContinueHousehold(id,await auth.Verify(Token(request)),input));
+  app.MapPost("/api/lobbies/{id}/race/finish",async(string id,DueTransitionInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>await sessions.FinishRaceWindow(id,await auth.Verify(Token(request)),input));
   app.MapPost("/api/lobbies/{id}/advance-due",async(string id,DueTransitionInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>await sessions.AdvanceHouseholdDue(id,await auth.Verify(Token(request)),input));
   app.MapGet("/api/lobbies/{id}/controller-devices",async(string id,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>sessions.ControllerDevices(id,await auth.Verify(Token(request))));
   // Team id travels in the body so a host nudge does not count as that team's activity for idle tracking.

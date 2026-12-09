@@ -19,11 +19,12 @@ public sealed class PlaybackReveal(SessionCoordinator sessions,TimeProvider cloc
   {
    try
    {
-    if(!sessions.HasQualifying(id)){lock(gate)revealed.Remove(id);continue;}
+    var race=sessions.HasRaceTimeline(id);
+    if(!race&&!sessions.HasQualifying(id)){lock(gate)revealed.Remove(id);continue;}
     if(sessions.CurrentPhaseTimeline(id)?.Timeline is not {} timeline||clock.GetUtcNow()<timeline.EndsAtUtc)continue;
     var key=$"{timeline.Phase}@{timeline.StartsAtUtc:O}";
     lock(gate){if(revealed.GetValueOrDefault(id)==key)continue;revealed[id]=key;}
-    await sessions.PublishQualifying(id);
+    if(race)await sessions.RepublishRace(id);else await sessions.PublishQualifying(id);
    }
    catch(SessionFault fault)when(fault.Failure==SessionFailure.Unavailable){lock(gate)revealed.Remove(id);}
    catch(Exception exception){logger.LogWarning(exception,"Playback reveal publish failed; the result remains available by GET.");}

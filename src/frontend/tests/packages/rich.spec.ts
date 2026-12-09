@@ -23,7 +23,7 @@ test('a real short campaign exposes compromised output honestly and retains free
   const race=await request.get('/api/sessions/'+weekend);
   if(race.ok()){
    const state=await race.json();if(state.lifecycle==='finished')break;
-   const action=state.lifecycle==='phase-result'?'continue':'advance-due';
+   const action=state.lifecycle==='phase-result'?'continue':'race/finish';
    const result=await request.post('/api/lobbies/'+weekend+'/'+action,{headers,data:{commandId:randomUUID(),phase:state.phase,windowRevision:state.windowRevision}});expect(result.ok(),await result.text()).toBeTruthy();
   }else{
    await request.post('/api/lobbies/'+weekend+'/pause',{headers,data:{}});await request.post('/api/lobbies/'+weekend+'/resume',{headers,data:{}});

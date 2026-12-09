@@ -104,7 +104,7 @@ export class RacePage extends RaceSession {
         const other = event.otherDriverId ? this.driverName(event.otherDriverId) : '';
         const kind = event.kind === 'Overtake' ? 'overtake' : event.kind === 'PitEntry' ? 'pit-entry' : event.kind === 'PitExit' ? 'pit-exit' : event.kind === 'TyreChanged' ? 'tyre-change' : 'incident';
         const summary = kind === 'incident' ? name+'  -  '+event.kind.replace(/([a-z])([A-Z])/g,'$1 $2')+' observed.' : kind === 'overtake' ? name + ' passed ' + other + ' on track.' : kind === 'pit-entry' ? name + ' entered the pit lane.' : kind === 'pit-exit' ? name + ' left the pit lane.' : name + ' fitted ' + event.compound + ' tyres.';
-        const involvesPlayer = [event.driverId, event.otherDriverId].some(id => this.publicState()?.classification.some(car => car.driverId === id && car.teamId === 'team-01'));
+        const involvesPlayer = [event.driverId, event.otherDriverId].some(id => this.publicState()?.classification.some(car => car.driverId === id && car.teamId === this.team()?.teamId));
         return { id: event.id, kind, lap: event.lap, driverName: name, portraitUrl: null, compound: event.compound, summary, minimalist: !involvesPlayer };
     }
     controller(): PrivateControllerViewModel {

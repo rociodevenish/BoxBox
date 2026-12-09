@@ -22,13 +22,13 @@ public sealed partial class SessionCoordinator
     var lobby=RequireLobby(id);session=lobby.Race!;
     if(session.Paused==paused)return ProjectLobby(lobby);
     if(paused&&session.DecisionDeadlineUtc is {} deadline){session.PausedRemainingSeconds=Math.Max(0,(deadline-clock.GetUtcNow()).TotalSeconds);session.DecisionDeadlineUtc=null;}
-    session.Paused=paused;lobby.Revision++;session.Revision++;
+    session.Paused=paused;lobby.Revision++;session.Revision++;PauseRaceTimeline(session,paused);
     if(paused)PauseProgression(session);
     if(paused&&session.Lifecycle=="awaiting-decisions")session.Lifecycle="paused-decisions";
     if(!paused&&session.Lifecycle=="paused-decisions")
     {
      session.Lifecycle="awaiting-decisions";
-     session.DecisionDeadlineUtc=clock.GetUtcNow().AddSeconds(session.PausedRemainingSeconds??session.TimingPolicy?.EffectiveSeconds??90);
+     session.DecisionDeadlineUtc=Clockless(session)?null:clock.GetUtcNow().AddSeconds(session.PausedRemainingSeconds??session.TimingPolicy?.EffectiveSeconds??90);
      session.PausedRemainingSeconds=null;WindowOpened(session);
     }
     if(!paused&&session.Lifecycle=="phase-result"&&!ResumePresentation(session))OpenHouseholdWindow(session);
@@ -50,6 +50,8 @@ public sealed partial class SessionCoordinator
   if(session.WindowKind=="Weather")session.FrozenOpponents=FreezeWeather(session,session.Drivers.Select(driver=>driver.Team).Distinct().Where(team=>!session.RequiredTeams.Contains(team)));
   session.WindowTimestamp=System.Diagnostics.Stopwatch.GetTimestamp();
   if(lobbies.TryGetValue(session.Id,out var lobby))InitializeDecisionWindow(session,lobby);
+  // A clockless window has no deadline to let AI fill it, so a window no human can command would wait forever.
+  if(Clockless(session)&&session.RequiredTeams.Length==0){CompleteResolution(session,session.FrozenOpponents,0);CommitResolvedPhase(session,null,null);}
  }
  public async Task<LobbySnapshot> RevokeDevice(string id,AuthIdentity identity,string deviceId)
  {
