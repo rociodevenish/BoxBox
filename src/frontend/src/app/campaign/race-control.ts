@@ -7,7 +7,7 @@ export interface RaceControlInvite {joinCode:string;joinUrl:string}
 @Component({selector:'app-race-control',imports:[NgTemplateOutlet],templateUrl:'./race-control.html',styleUrl:'./race-control.css'})
 export class RaceControl {
  readonly gate=input<RaceControlGate|null>(null);readonly idle=input<{teamId:string;name:string}[]>([]);readonly approvals=input<{teamId:string;name:string}[]>([]);readonly invite=input<RaceControlInvite|null>(null);readonly busy=input(false);
- /** Whether the race is paused; null when there is no race to pause. */
+ /** Whether playback is paused; null when nothing is playing that could pause. */
  readonly paused=input<boolean|null>(null);
  readonly proceed=output<void>();readonly bailout=output<void>();readonly nudge=output<string>();readonly approve=output<string>();readonly pause=output<boolean>();
  private readonly phone=matchMedia('(max-width: 600px)');readonly compact=signal(this.phone.matches);

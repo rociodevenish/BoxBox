@@ -29,6 +29,24 @@ public sealed partial class QualifyingTests
         Assert.Equal(HttpStatusCode.Conflict,(await client.PostAsJsonAsync(first.Replace("?","/choices?"),Choice(await client.GetFromJsonAsync<JsonElement>(first),"Safe","Safe"))).StatusCode);
     }
     [Fact]
+    public async Task Host_pause_holds_qualifying_playback_on_one_offset_and_resume_continues_from_it()
+    {
+        var clock=new Clock();var token=await LobbyTests.Identity(false);
+        await using var server=Server(Store(),clock);using var client=server.CreateClient();var(id,device)=await Ready(client,token);
+        (await client.PostAsJsonAsync($"/api/lobbies/{id}/qualifying",await StartCommand(client,id))).EnsureSuccessStatusCode();
+        var uri=$"/api/lobbies/{id}/qualifying/teams/team-01?deviceId={device}";
+        (await client.PostAsJsonAsync(uri.Replace("?","/choices?"),Choice(await client.GetFromJsonAsync<JsonElement>(uri)))).EnsureSuccessStatusCode();
+        clock.Advance(1);
+        (await client.PostAsync($"/api/lobbies/{id}/pause",null)).EnsureSuccessStatusCode();
+        Assert.True((await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying")).GetProperty("timeline").TryGetProperty("pausedAtUtc",out _));
+        clock.Advance(30);
+        Assert.Equal(1000,(await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/phase-timeline")).GetProperty("offsetMs").GetInt32());
+        (await client.PostAsync($"/api/lobbies/{id}/resume",null)).EnsureSuccessStatusCode();
+        Assert.False((await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying")).GetProperty("timeline").TryGetProperty("pausedAtUtc",out _));
+        clock.Advance(1);
+        Assert.Equal(2000,(await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/phase-timeline")).GetProperty("offsetMs").GetInt32());
+    }
+    [Fact]
     public async Task Host_bailout_locks_ai_calls_for_stalled_teams_keeps_human_locks_and_closes_the_window_once()
     {
         var clock=new Clock();var token=await LobbyTests.Identity(false);

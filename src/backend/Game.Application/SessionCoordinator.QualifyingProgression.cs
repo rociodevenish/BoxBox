@@ -114,7 +114,7 @@ public sealed partial class SessionCoordinator
         // Expired choices settle before the pause; accepted locks remain untouched.
         if(paused&&state.Lifecycle=="starting-tyres"&&state.Deadline is {} due&&clock.GetUtcNow()>=due)state=SettleStartingTyres(lobby,state);
         var remaining=state.Deadline is {} deadline?Math.Max(0,(deadline-clock.GetUtcNow()).TotalSeconds):state.Remaining;
-        state=state with{Paused=paused,Revision=state.Revision+1,Remaining=paused?remaining:null,Deadline=null,Wakeup=null};
+        state=state with{Paused=paused,Revision=state.Revision+1,Remaining=paused?remaining:null,Deadline=null,Wakeup=null,Timeline=PauseTimeline(state.Timeline,paused)};
         if(!paused&&state.Lifecycle is "session-result" or "starting-tyres")
         {
             var next=clock.GetUtcNow().AddSeconds(remaining??(state.Lifecycle=="session-result"?PresentationSeconds:state.TimingPolicy.EffectiveSeconds));

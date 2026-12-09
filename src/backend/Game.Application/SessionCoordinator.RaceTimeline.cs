@@ -44,10 +44,15 @@ public sealed partial class SessionCoordinator
     }
     private void PauseRaceTimeline(Session session,bool paused)
     {
-        if(RaceTimeline(session) is not {} timeline)return;
+        if(RaceTimeline(session) is {} timeline&&PauseTimeline(timeline,paused) is {} next&&next!=timeline)SaveRaceTimeline(session,next);
+    }
+    /// <summary>Freezes playback at the current offset, or shifts its start by the paused time so it resumes from that offset.</summary>
+    private PhaseTimeline? PauseTimeline(PhaseTimeline? timeline,bool paused)
+    {
         var now=clock.GetUtcNow();
-        if(paused&&timeline.PausedAtUtc is null&&now<timeline.EndsAtUtc)SaveRaceTimeline(session,timeline with{PausedAtUtc=now});
-        if(!paused&&timeline.PausedAtUtc is {} at)SaveRaceTimeline(session,timeline with{StartsAtUtc=timeline.StartsAtUtc+(now-at),PausedAtUtc=null});
+        if(paused&&timeline is {PausedAtUtc:null}&&now<timeline.EndsAtUtc)return timeline with{PausedAtUtc=now};
+        if(!paused&&timeline is {PausedAtUtc:{} at})return timeline with{StartsAtUtc=timeline.StartsAtUtc+(now-at),PausedAtUtc=null};
+        return timeline;
     }
     /// <summary>Turns one resolved race operation into the shared lap-by-lap playback. A phase that resolves while the last one still plays is queued behind it.</summary>
     private void RecordRaceTimeline(Session session,string operation,PhaseResult before,RaceEvent[] fresh,IReadOnlyCollection<RaceEvent> selected,IReadOnlyDictionary<string,DriverDecision> complete,PhaseResult result)

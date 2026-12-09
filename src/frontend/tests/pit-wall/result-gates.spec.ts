@@ -29,11 +29,22 @@ test('The Pit Wall holds the Grid until Lights out and the Classification until 
   const tick=async()=>expect((await request.post('http://127.0.0.1:'+apiPort+'/__test/clock',{data:{seconds:3600}})).ok()).toBeTruthy();
 
   // Qualifying is not under test here: the host has AI finish each session.
+  let pausedOnce=false;
   for(let i=0;;i++){
    if(i===30)throw new Error('The grid was never set');
    await tick();const q=await(await request.get('/api/lobbies/'+weekend+'/qualifying')).json();const phase=Number(q.session.substring(1));
    if(q.lifecycle==='grid-ready')break;
-   if(q.lifecycle==='awaiting-decisions'&&!q.paused)expect((await request.post('/api/lobbies/'+weekend+'/qualifying/finish',{headers,data:{commandId:randomUUID(),phase,windowRevision:q.windowRevision}})).ok()).toBeTruthy();
+   if(q.lifecycle==='awaiting-decisions'&&!q.paused){
+    expect((await request.post('/api/lobbies/'+weekend+'/qualifying/finish',{headers,data:{commandId:randomUUID(),phase,windowRevision:q.windowRevision}})).ok()).toBeTruthy();
+    if(phase===1&&!pausedOnce){
+     // The host pause holds qualifying playback on every screen until Resume.
+     pausedOnce=true;const playback=(device:Page)=>device.getByRole('region',{name:'Q1 playback',exact:true});
+     await raceControl.getByRole('button',{name:'Pause',exact:true}).click();
+     for(const device of [page,ferrari])await expect(playback(device)).toHaveAttribute('data-state','paused');
+     await raceControl.getByRole('button',{name:'Resume',exact:true}).click();
+     for(const device of [page,ferrari])await expect(playback(device)).not.toHaveAttribute('data-state','paused');
+    }
+   }
    else if(q.lifecycle==='session-result')expect((await request.post('/api/lobbies/'+weekend+'/qualifying/continue',{headers,data:{commandId:randomUUID(),phase,windowRevision:q.windowRevision}})).ok()).toBeTruthy();
   }
 
