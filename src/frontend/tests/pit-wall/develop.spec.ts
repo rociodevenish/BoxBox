@@ -76,6 +76,8 @@ test('Develop sits between rounds on one bench and Start Round N waits for every
   await expect(startRound).toHaveCount(0);await expect(raceControl.getByRole('button',{name:'Start qualifying',exact:true})).toBeVisible();
   await expect(header(page).getByRole('heading',{name:'Between rounds',exact:true})).toHaveCount(0);await expect(header(page).getByText(/^Round 2 · /)).toBeVisible();
   await expect(bench(page)).toHaveCount(0);await expect(bench(ferrari)).toHaveCount(0,{timeout:15000});
-  await expect(page.getByText('McLaren · Decision committed · AI finished',{exact:true})).toBeVisible();await expect(page.getByText('Ferrari · Decision committed',{exact:true})).toBeVisible();
+  // The AI Bailout stays on record in the reference drawer.
+  await page.getByRole('button',{name:'Reference',exact:true}).click();const decisions=page.getByRole('dialog',{name:'Reference',exact:true}).getByRole('list',{name:'Development decisions',exact:true});
+  await expect(decisions.getByText('McLaren · Decision committed · AI finished',{exact:true})).toBeVisible();await expect(decisions.getByText('Ferrari · Decision committed',{exact:true})).toBeVisible();
  }finally{await screen.close();await guestContext.close();}
 });

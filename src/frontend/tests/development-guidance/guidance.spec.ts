@@ -82,7 +82,7 @@ test('private guidance Save comparison same-action AI and returning summaries',a
  await page.getByRole('button',{name:'Review private project summary for McLaren',exact:true}).click();
  await expect(own.getByRole('heading',{name:/Completed refinement|Pending refinement/})).toBeVisible();
  await own.getByRole('button',{name:'Hide private development',exact:true}).click();await expect(own).toHaveCount(0);
- await page.setViewportSize({width:1920,height:1080});await page.getByRole('region',{name:'Development readiness',exact:true}).scrollIntoViewIfNeeded();
+ await page.setViewportSize({width:1920,height:1080});await page.getByRole('region',{name:'Develop bench',exact:true}).scrollIntoViewIfNeeded();
  await page.screenshot({path:captures+'/s14-review-readiness-1920.png'});
  await page.getByRole('button',{name:'Host: use disclosed AI preparation for McLaren',exact:true}).click();
  await page.getByRole('button',{name:'Start qualifying',exact:true}).click();

@@ -18,12 +18,10 @@ test('campaign names follow settings until edited and are shown after creation a
  await page.getByRole('button',{name:'Create campaign',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Friday night racing',level:1})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Campaign created',exact:true})).toHaveCount(0);
- const navigation=page.getByRole('navigation',{name:'Campaign navigation',exact:true});
- await expect(navigation.getByRole('link',{name:'Calendar',exact:true})).toHaveAttribute('href',/\/campaigns\/[^#]+#campaign-calendar$/);
- await expect(navigation.getByRole('button')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Reference',exact:true})).toBeVisible();
  const refresh=page.getByRole('button',{name:'Refresh campaign',exact:true});
  await expect(refresh).toHaveText('');await expect(refresh).toBeEnabled();
- await expect(page.getByRole('region',{name:'Your team',exact:true}).getByRole('heading',{name:'Choose your constructor',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Claim McLaren',exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole('heading',{name:'Friday night racing',level:1})).toBeVisible();
  await page.getByRole('link',{name:'My campaigns',exact:false}).click();
  await expect(page.getByRole('heading',{name:'Friday night racing',exact:true})).toBeVisible();

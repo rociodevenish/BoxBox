@@ -43,6 +43,16 @@ A team's confirmed preparation awaiting the start of qualifying. Its readiness i
 **Qualifying Lock**:
 The moment qualifying begins and every team's Weekend Setup and selected Race Package become fixed for the weekend.
 
+**Pit Wall**:
+The one campaign page every player, the host and the TV use for the whole Campaign Event. Its mode follows the weekend; it shows what is happening now and what each player must decide.
+_Avoid_: Campaign hub, Dashboard
+
+**Phase Timeline**:
+The ordered playback of a resolved qualifying or race phase, published once by the server with a start time and event offsets so every screen shows the same moment.
+
+**Spotlight**:
+A Phase Timeline event, an incident or overtake involving a player's car, that holds the banner during playback.
+
 **Host Gate**:
 A host decision that moves the weekend to its next session, such as Start qualifying. It is inactive until every human team is ready, and it names how many players it waits on.
 

@@ -71,7 +71,7 @@ test('Rush quotes higher intended-event availability, saves one total debit and 
  await own.screenshot({path:captures+'/'+capturePrefix+'-outcome-'+(process.env['F1_DEVELOPMENT_DELAY_FIXTURE']==='1'?'delay':'normal')+'-360.png'});
  await own.getByRole('button',{name:'Hide private development',exact:true}).click();await expect(own).toHaveCount(0);
  await page.setViewportSize({width:1920,height:1080});
- await page.getByRole('region',{name:'Development readiness',exact:true}).scrollIntoViewIfNeeded();
+ await page.getByRole('region',{name:'Develop bench',exact:true}).scrollIntoViewIfNeeded();
  await page.screenshot({path:captures+'/'+capturePrefix+'-readiness-1920.png'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
  await page.setViewportSize({width:360,height:800});await page.getByRole('button',{name:'Return to my next-event preparation',exact:true}).click();await page.getByRole('link',{name:'Team setup for McLaren',exact:true}).click();

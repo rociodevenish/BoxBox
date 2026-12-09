@@ -64,7 +64,7 @@ test('shared household retains expensive preseason spending, rejects overspend a
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
  await page.screenshot({path:captures+'/s14-05-phone-flow-360.png',fullPage:true});
  await own.getByRole('button',{name:'Hide private development',exact:true}).click();await expect(own).toHaveCount(0);
- await page.setViewportSize({width:1920,height:1080});await page.getByRole('region',{name:'Development readiness',exact:true}).scrollIntoViewIfNeeded();
+ await page.setViewportSize({width:1920,height:1080});await page.getByRole('region',{name:'Develop bench',exact:true}).scrollIntoViewIfNeeded();
  await page.screenshot({path:captures+'/s14-05-public-readiness-1920.png'});
  const publicState=await get('/api/campaigns/'+id+'?deviceId='+device);expect(JSON.stringify(publicState.development)).not.toMatch(/quote|balance|personnel|entropy/i);
 });

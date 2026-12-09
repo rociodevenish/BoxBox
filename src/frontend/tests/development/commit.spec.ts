@@ -68,7 +68,7 @@ test('one private development draft and commitment before practice',async({page:
  await own.screenshot({path:captures+'/s14-03-outcome-'+(process.env['F1_DEVELOPMENT_DELAY_FIXTURE']==='1'?'delay':'normal')+'-360.png'});
  await own.getByRole('button',{name:'Hide private development',exact:true}).click();await expect(own).toHaveCount(0);
  await page.setViewportSize({width:1920,height:1080});
- await page.getByRole('region',{name:'Development readiness',exact:true}).scrollIntoViewIfNeeded();
+ await page.getByRole('region',{name:'Develop bench',exact:true}).scrollIntoViewIfNeeded();
  await page.screenshot({path:captures+'/s14-03-readiness-1920.png'});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
 });
