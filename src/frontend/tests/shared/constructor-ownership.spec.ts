@@ -24,8 +24,11 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
  await expect(page.locator('#campaign-calendar article[aria-current="true"]')).toHaveCount(1);
  await expect(page.locator('#campaign-calendar .calendar-strip article>span')).toHaveText(['Italy','Monaco']);
  for(const width of [360,1920]){await page.setViewportSize({width,height:900});
-  const bounds=await Promise.all([page.locator('header'),page.getByRole('navigation',{name:'Campaign navigation'}),page.locator('#campaign-calendar'),page.getByRole('region',{name:'Your team',exact:true}),page.getByRole('region',{name:'Season credits',exact:true}),overview].map(element=>element.boundingBox()));
+  const bounds=await Promise.all([page.locator('header'),page.getByRole('navigation',{name:'Campaign navigation'}),page.locator('#campaign-calendar'),page.getByRole('region',{name:'Your team',exact:true}),page.getByRole('region',{name:'Season credits',exact:true})].map(element=>element.boundingBox()));
   for(let index=1;index<bounds.length;index++)expect(bounds[index]!.y).toBeGreaterThanOrEqual(bounds[index-1]!.y+bounds[index-1]!.height);
+  // The Status card sits in the stage side column: beside the main column when wide, after it on a phone.
+  const side=(await overview.boundingBox())!,main=bounds[bounds.length-1]!;
+  if(width===360)expect(side.y).toBeGreaterThanOrEqual(main.y+main.height);else{expect(side.x).toBeGreaterThanOrEqual(main.x+main.width);expect(side.y).toBeGreaterThanOrEqual(bounds[1]!.y+bounds[1]!.height);}
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   const row=overview.getByRole('article',{name:'Ferrari lobby status',exact:true});
   const team=await row.getByRole('heading',{name:'Ferrari',exact:true}).boundingBox(),assigned=await row.locator('.team-player').boundingBox(),stage=await row.locator('.team-stage').boundingBox(),roster=await row.locator('.team-roster').boundingBox();
