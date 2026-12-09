@@ -16,4 +16,10 @@ public static class QualifyingBailout
   var phase=int.Parse(state.GetProperty("session").GetString()![1..],System.Globalization.CultureInfo.InvariantCulture);
   (await host.PostAsJsonAsync($"/api/lobbies/{lobby}/qualifying/finish",new DueTransitionInput(Guid.NewGuid().ToString(),phase,state.GetProperty("windowRevision").GetInt64()))).EnsureSuccessStatusCode();
  }
+ public static async Task FinishOpenWindow(SessionCoordinator sessions,AuthIdentity host,string lobby)
+ {
+  if(!sessions.HasQualifying(lobby))return;var state=sessions.QualifyingPublic(lobby);
+  if(state.Lifecycle!="awaiting-decisions"||state.Paused)return;
+  await sessions.FinishQualifyingWindow(lobby,host,new(Guid.NewGuid().ToString(),int.Parse(state.Session[1..],System.Globalization.CultureInfo.InvariantCulture),state.WindowRevision));
+ }
 }
