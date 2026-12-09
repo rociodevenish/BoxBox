@@ -50,7 +50,7 @@ public sealed class AwaitingStatus(SessionCoordinator sessions,CampaignCoordinat
    {
     long before;lock(gate)before=tracked[id].Revision;
     var snapshot=Snapshot(id);if(snapshot.Revision==before)continue;
-    await Task.WhenAll(hub.Clients.Group("lobby:"+id).SendAsync("awaitingSnapshot",snapshot),hub.Clients.Group("preparation:"+id).SendAsync("awaitingSnapshot",snapshot));
+    await Task.WhenAll(hub.Clients.Group("lobby:"+id).SendAsync("awaitingSnapshot",snapshot),hub.Clients.Group("preparation:"+id).SendAsync("awaitingSnapshot",snapshot),hub.Clients.Group("awaiting:"+id).SendAsync("awaitingSnapshot",snapshot));
    }
    catch(SessionFault fault)when(fault.Failure==SessionFailure.Unavailable){lock(gate)tracked.Remove(id);}
    catch(Exception exception){logger.LogWarning(exception,"Awaiting status publish failed; the snapshot remains available by GET.");}

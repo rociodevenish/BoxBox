@@ -1,8 +1,15 @@
 using Game.Application;
 using Microsoft.AspNetCore.SignalR;
 namespace Game.Api;
-public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,HouseholdSubscriptions subscriptions,LobbyPresence presence) : Hub
+public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,HouseholdSubscriptions subscriptions,LobbyPresence presence,AwaitingStatus awaiting) : Hub
 {
+    /// <summary>The public awaiting stream for a lobby this screen has not joined, such as the next round while Develop is open.</summary>
+    public async Task<AwaitingSnapshot> SubscribeAwaiting(string id)
+    {
+        try{var snapshot=awaiting.Snapshot(id);await Groups.AddToGroupAsync(Context.ConnectionId,"awaiting:"+id);return snapshot;}
+        catch(SessionFault fault){throw new HubException(fault.Message);}
+    }
+    public Task UnsubscribeAwaiting(string id)=>Groups.RemoveFromGroupAsync(Context.ConnectionId,"awaiting:"+id);
     public async Task<LobbySnapshot> SubscribeLobbyDisplay(string id)
     {
         try { _=sessions.LobbyPublic(id);await Groups.AddToGroupAsync(Context.ConnectionId,"lobby:"+id);return sessions.LobbyPublic(id); }

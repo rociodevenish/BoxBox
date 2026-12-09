@@ -72,6 +72,26 @@ public sealed class AwaitingStatusTests
         OnlyPublicFields(locked);
     }
 
+    [Fact]
+    public async Task A_screen_outside_the_lobby_follows_the_awaiting_stream_alone()
+    {
+        var clock=new DeadlineTests.ControlledClock();
+        await using var server=Server(clock);using var client=server.CreateClient();
+        var(id,device)=await Prepared(client);
+        var received=new List<JsonElement>();
+        await using var hub=new HubConnectionBuilder().WithUrl("http://localhost/hubs/race",options=>
+        {options.Transports=Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling;options.HttpMessageHandlerFactory=_=>server.Server.CreateHandler();}).Build();
+        hub.On<JsonElement>("awaitingSnapshot",snapshot=>{lock(received)received.Add(snapshot);});
+        await hub.StartAsync();
+        var start=await hub.InvokeAsync<JsonElement>("SubscribeAwaiting",id);
+        Assert.Equal(["team-01","team-02"],WaitingOn(start));
+
+        foreach(var operation in new[]{"practice","confirm"})await Operate(client,id,device,"team-01",operation);
+        var locked=await Eventually(received,s=>Row(s,"team-01").Status=="Locked");
+        Assert.Equal(["team-02"],WaitingOn(locked));
+        OnlyPublicFields(locked);
+    }
+
     private static async Task<JsonElement> Eventually(List<JsonElement> received,Func<JsonElement,bool> match)
     {
         for(var attempt=0;attempt<100;attempt++){lock(received){var found=received.LastOrDefault(match);if(found.ValueKind!=JsonValueKind.Undefined)return found;}await Task.Delay(50);}

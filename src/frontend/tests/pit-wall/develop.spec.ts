@@ -67,6 +67,9 @@ test('Develop sits between rounds on one bench and Start Round N waits for every
   await neutral(tv);
   await page.screenshot({path:captures+'/s21-09-develop-host.png',fullPage:true});
 
+  // One live connection: an idle bench does not poll the campaign.
+  const polls:string[]=[];const count=(r:{url():string})=>{if(new URL(r.url()).pathname.startsWith('/api/campaigns/'))polls.push(r.url());};
+  ferrari.on('request',count);await ferrari.waitForTimeout(7000);ferrari.off('request',count);expect(polls).toEqual([]);
   // Fund commits that opportunity, so the team is done for this round.
   await option.getByRole('button',{name:/^Fund /}).click();
   await expect(bench(ferrari).getByRole('status').filter({hasText:'Done for this round'})).toBeVisible();
