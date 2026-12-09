@@ -43,9 +43,12 @@ interface Campaign {gate?:HostGate|null;campaignName?:string;development?:{oppor
 interface ConstructionOption {id:string;name:string;cost:number;summary:string;modifiers:Record<string,number>}
 interface ConstructionRecommendation {version:string;optionIds:string[];cost:number;remainingCredits:number;explanation:string;affordableAlternatives:number}
 interface ConstructionTeam {recommendation?:ConstructionRecommendation|null;confirmed:{id:string;cost:number;finalRevision:number;commandId:string}|null;teamId:string;catalogue:{version:string;sourceVersion:string;mappingVersion:string;categories:{id:string;label:string;options:ConstructionOption[]}[]};draft:{revision:number;optionIds:string[]};preview:{cost:number;balance:number;remainingCredits:number;affordable:boolean;ratings:Record<string,number>;groups:Record<string,number>;driverFits:{driverId:string;name:string;compatibility:number;description:string}[];tracks:{trackId:string;name:string;strengths:string[];compromises:string[];demandSummary:string}[];explanation:string}}
+type Display=Pick<Campaign,'campaignId'|'campaignName'|'lifecycle'|'contentVersion'|'calendar'|'teams'|'eventIndex'|'weekendId'|'readiness'|'nextPreparation'|'constructionReadiness'|'development'|'results'>&{revision:number;rostersReady:boolean;standings:Campaign['standings']|null};
 interface Joined {campaign:Campaign;weekend:{lobby:ConstructorLobby;membership:{deviceId:string;playerId:string;isHost:boolean}}}
 @Component({selector:'app-campaign-page',imports:[UserNavigation,ContentCard,PreparationWorkbench,RaceControl,PhaseTimelineView,QualifyingDock,PhaseResultCard],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
 export class CampaignPage {
+ /** The shared-screen Pit Wall: anonymous, read-only, and without host controls or any device's own team. */
+ readonly tv=/^\/campaigns\/[^/]+\/tv$/.test(location.pathname);
  readonly constructorClaims=signal<ConstructorClaim[]>([]);readonly ownPlayer=signal('');readonly isHost=signal(false);readonly lobbyLifecycle=signal('lobby');readonly lobbyConnection=signal('Connecting');
  readonly qualifyingProgress=signal<QualifyingProgress|null>(null);readonly endedTimeline=signal('');readonly raceProgress=signal<RaceProgress|null>(null);
  // Keys are "Kind:sessionId" so each stream maps onto a Subscribe<Kind>/Unsubscribe<Kind> hub pair.
@@ -109,7 +112,7 @@ export class CampaignPage {
   const own=this.myConstructor()?.teamId;return {headline,rows:snapshot.teams.map(team=>({...team,own:team.teamId===own}))};
  }
  /** The dock is only for the player's teams that the open qualifying window waits on or has locked. */
- qualifyingDocks(){const qualifying=this.qualifyingProgress();if(this.raceProgress()||!qualifying||qualifying.lifecycle!=='awaiting-decisions'||!this.user()||!this.device)return [];return this.controlledTeams().filter(id=>qualifying.teams.some(team=>team.teamId===id)).map(teamId=>({sessionId:qualifying.sessionId,teamId,device:this.device}));}
+ qualifyingDocks(){const qualifying=this.qualifyingProgress();if(this.tv||this.raceProgress()||!qualifying||qualifying.lifecycle!=='awaiting-decisions'||!this.user()||!this.device)return [];return this.controlledTeams().filter(id=>qualifying.teams.some(team=>team.teamId===id)).map(teamId=>({sessionId:qualifying.sessionId,teamId,device:this.device}));}
  qualifyingStalled(){const qualifying=this.qualifyingProgress();return !this.raceProgress()&&qualifying?.lifecycle==='awaiting-decisions'&&!qualifying.paused&&!!this.awaiting()?.waitingOn.length;}
  async finishQualifying(){const qualifying=this.qualifyingProgress();if(!qualifying)return;await this.run(async()=>{await this.request('/api/lobbies/'+qualifying.sessionId+'/qualifying/finish',{commandId:crypto.randomUUID(),phase:Number(qualifying.session.slice(1)),windowRevision:qualifying.windowRevision});});}
  /** The last resolved window: kept on screen while the next one is open, and its calls arrive once playback ends. */
@@ -164,7 +167,7 @@ export class CampaignPage {
    this.previousPreparation.set(review.assessment||['final-ready','locked'].includes(review.lifecycle)?review:null);
   }catch{if(read===this.preparationReviewRead)this.previousPreparation.set(null);}
  }
- myConstructor(){return this.constructorClaims().find(team=>team.playerId===this.ownPlayer());}
+ myConstructor(){return this.tv?undefined:this.constructorClaims().find(team=>team.playerId===this.ownPlayer());}
  eventCountry(event:Event){return circuitCountry(event.trackId)||event.eventName||event.trackName;}
  nextEvent(){const season=this.campaign();if(!season)return null;const upcoming=season.lifecycle==='event-result-committed';return season.calendar[season.eventIndex+(upcoming?1:0)]??null;}
  eventImage(event:Event){return imageUrl(this.calendarView(event).image);}
@@ -191,10 +194,11 @@ export class CampaignPage {
  }
  // One connection serves the page for its lifetime; weekend and stage changes swap hub groups instead of reconnecting.
  private async openLobbyHub(){
-  const hub=new HubConnectionBuilder().withUrl(apiUrl('/hubs/race'),{accessTokenFactory:()=>this.user()!.getIdToken()}).withAutomaticReconnect().build();this.lobbyHub=hub;
+  const hub=new HubConnectionBuilder().withUrl(apiUrl('/hubs/race'),this.tv?{}:{accessTokenFactory:()=>this.user()!.getIdToken()}).withAutomaticReconnect().build();this.lobbyHub=hub;
   hub.on('qualifyingSnapshot',(snapshot:QualifyingProgress)=>this.applyQualifying(snapshot));
   hub.on('publicSnapshot',(snapshot:RaceProgress)=>this.applyRace(snapshot));
-  hub.on('lobbySnapshot',(lobby:ConstructorLobby)=>{this.applyConstructorLobby(lobby);void this.reloadOwnedTeams().catch(()=>this.lobbyConnection.set('Unavailable'));});
+  // A host's stage change reaches other devices only as a lobby lifecycle change, so they re-read the campaign then.
+  hub.on('lobbySnapshot',(lobby:ConstructorLobby)=>{const moved=lobby.sessionId===this.campaign()?.weekendId&&lobby.lifecycle!==this.lobbyLifecycle();this.applyConstructorLobby(lobby);if(this.tv)void this.loadDisplay();else{void this.reloadOwnedTeams().catch(()=>this.lobbyConnection.set('Unavailable'));if(moved)void this.reloadCampaign();}});
   hub.on('lobbyPresence',(snapshot:{sessionId:string;revision:number;players:LobbyPlayer[]})=>this.applyPresence(snapshot));
   hub.on('nudge',(nudge:{teamId:string})=>{if(this.controlledTeams().includes(nudge.teamId))this.nudged.set(this.teamName(nudge.teamId));});
   hub.on('awaitingSnapshot',(snapshot:Awaiting)=>this.applyAwaiting(snapshot));
@@ -205,11 +209,13 @@ export class CampaignPage {
  }
  private async joinLobby(hub:HubConnection){
   const id=this.lobbyHubId;this.lobbyRevision=-1;this.presenceRevision=-1;this.connectedPlayers.set([]);this.qualifyingProgress.set(null);this.raceProgress.set(null);this.preparationRevisions.clear();
-  const joined=await hub.invoke<Joined['weekend']>('SubscribeLobby',id,this.device);this.ownPlayer.set(joined.membership.playerId);this.isHost.set(joined.membership.isHost);this.applyConstructorLobby(joined.lobby);
+  if(this.tv)this.applyConstructorLobby(await hub.invoke<ConstructorLobby>('SubscribeLobbyDisplay',id));
+  else{const joined=await hub.invoke<Joined['weekend']>('SubscribeLobby',id,this.device);this.ownPlayer.set(joined.membership.playerId);this.isHost.set(joined.membership.isHost);this.applyConstructorLobby(joined.lobby);}
   this.applyPresence(await this.request<{sessionId:string;revision:number;players:LobbyPlayer[]}>('/api/lobbies/'+id+'/presence'));await this.loadAwaiting(true);await this.reloadOwnedTeams();await this.syncSubscriptions();this.lobbyConnection.set('Connected');
  }
- private async reloadOwnedTeams(){const season=this.campaign();if(!season||this.destroyed)return;const teams=await this.request<{teamId:string}[]>('/api/lobbies/'+season.weekendId+'/controllers?deviceId='+encodeURIComponent(this.device));if(this.campaign()?.weekendId===season.weekendId){const ids=teams.map(team=>team.teamId);if(this.controlledTeams().some(id=>!ids.includes(id))){this.clearPreparationReview();this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();}this.controlledTeams.set(ids);await this.loadPreparationReview();void this.joinNextPreparation();}}
- ngOnDestroy(){this.destroyed=true;clearInterval(this.awaitingTimer);this.authUnsubscribe?.();this.clearPreparationReview();void this.lobbyHub?.stop();}
+ private async reloadCampaign(){const season=this.campaign();if(!season)return;try{const fresh=await this.request<Campaign>('/api/campaigns/'+season.campaignId+'?deviceId='+encodeURIComponent(this.device));if(this.campaign()?.campaignId===fresh.campaignId){this.campaign.set(fresh);void this.syncSubscriptions();}}catch{}}
+ private async reloadOwnedTeams(){const season=this.campaign();if(!season||this.destroyed||this.tv)return;const teams=await this.request<{teamId:string}[]>('/api/lobbies/'+season.weekendId+'/controllers?deviceId='+encodeURIComponent(this.device));if(this.campaign()?.weekendId===season.weekendId){const ids=teams.map(team=>team.teamId);if(this.controlledTeams().some(id=>!ids.includes(id))){this.clearPreparationReview();this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();}this.controlledTeams.set(ids);await this.loadPreparationReview();void this.joinNextPreparation();}}
+ ngOnDestroy(){this.destroyed=true;clearInterval(this.awaitingTimer);clearInterval(this.displayTimer);this.authUnsubscribe?.();this.clearPreparationReview();void this.lobbyHub?.stop();}
  readonly creating=location.pathname==='/campaigns/new';
  readonly draftMode=signal('Competitive');readonly draftPersonnel=signal('preset');readonly draftContent=signal('');
  readonly customCampaignName=signal<string|null>(null);
@@ -275,6 +281,7 @@ export class CampaignPage {
  readonly campaign=signal<Campaign|null>(null);readonly user=signal<User|null>(null);readonly error=signal('');readonly busy=signal(false);readonly ready=signal(false);
  private device='';private personnelGeneration=0;private creation=localStorage.getItem('campaign-create-command')??crypto.randomUUID();private start=crypto.randomUUID();
  constructor(){document.addEventListener('visibilitychange',()=>{if(document.hidden){this.clearPreparationReview();this.closeDevelopment();this.closeEconomy();this.closePersonnel();this.closeConstruction();}else{void this.loadPreparationReview();}});void this.run(async()=>{
+  if(this.tv){await this.loadDisplay();this.displayTimer=setInterval(()=>void this.loadDisplay(),5000);return;}
   const config=await this.request<{projectId:string;apiKey:string;emulatorUrl:string|null}>('/api/auth/config');
   const {initializeApp}=await import('firebase/app');const sdk=await import('firebase/auth');const auth=sdk.getAuth(initializeApp({projectId:config.projectId,apiKey:config.apiKey}));
   if(config.emulatorUrl)sdk.connectAuthEmulator(auth,config.emulatorUrl,{disableWarnings:true});
@@ -285,6 +292,18 @@ export class CampaignPage {
    this.campaign.set(await this.request<Campaign>('/api/campaigns/'+id+'?deviceId='+encodeURIComponent(this.device)));await this.loadControllers();
   }
  });}
+ private displayRevision=-1;private displayLoading?:Promise<void>;private displayAgain=false;private displayTimer?:ReturnType<typeof setInterval>;
+ // Campaign lifecycle changes have no hub event, so the TV re-reads the public display on lobby changes and on a slow poll.
+ private async loadDisplay():Promise<void>{
+  if(this.displayLoading){this.displayAgain=true;return this.displayLoading;}
+  this.displayLoading=(async()=>{try{do{this.displayAgain=false;
+   const display=await this.request<Display>('/api/campaigns/'+location.pathname.split('/')[2]+'/display'),previous=this.campaign();
+   if(this.destroyed)return;this.error.set('');if(display.revision===this.displayRevision)continue;this.displayRevision=display.revision;
+   this.campaign.set({...display,mode:'',calendarVersion:'',canStart:false,constructionRequired:false,points:{version:'',byPosition:[]},standings:display.standings??{drivers:[],constructors:[]},acquisition:display.rostersReady?null:{allRostersReady:false} as Campaign['acquisition']});
+   if(previous?.weekendId!==display.weekendId||previous.lifecycle!==display.lifecycle)await this.loadControllers();else await this.syncSubscriptions();
+  }while(this.displayAgain&&!this.destroyed);}catch(error){this.error.set(error instanceof Error?error.message:'TV display unavailable.');}finally{this.displayLoading=undefined;}})();
+  return this.displayLoading;
+ }
  private async request<T>(path:string,input?:unknown):Promise<T>{const token=await this.user()?.getIdToken();const response=await fetch(apiUrl(path),{method:input===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:input===undefined?undefined:JSON.stringify(input)});const result=await response.json();if(!response.ok)throw Object.assign(new Error(result.message??'Campaign unavailable. Retry.'),{status:response.status});return result;}
  private async run(action:()=>Promise<void>){this.busy.set(true);this.error.set('');try{await action();}catch(error){this.error.set(error instanceof Error?error.message:'Campaign unavailable.');}finally{this.busy.set(false);}}
  async create(name:string,mode:string,personnelMode="preset",contentVersion="",campaignName=this.campaignName()){await this.run(async()=>{

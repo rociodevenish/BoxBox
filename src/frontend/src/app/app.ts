@@ -1,4 +1,3 @@
-import {CampaignTv} from './campaign/campaign-tv';
 import {PlayerHome} from './home/player-home';
 import {AccountPage} from './account/account-page';
 import {CampaignPage} from './campaign/campaign-page';
@@ -17,7 +16,7 @@ import { DriverCard } from "./ui/driver-card";
 import { max, lewis, unknown } from "./gallery/driver-fixtures";
 @Component({
   selector: "app-root",
-  imports: [CampaignTv,AccountPage,PlayerHome,CampaignPage,QualifyingPage,PreparationPage, DriverCard, TimingTower, ControllerGallery, ResultsGallery, RacePage, SharedLobby,OpenDisplay],
+  imports: [AccountPage,PlayerHome,CampaignPage,QualifyingPage,PreparationPage, DriverCard, TimingTower, ControllerGallery, ResultsGallery, RacePage, SharedLobby,OpenDisplay],
   templateUrl: "./app.html",
   styleUrl: "./app.css",
 })
@@ -31,43 +30,46 @@ export class App {
     const view=new URLSearchParams(location.search).get('view');
     if(location.pathname==='/'&&['public','controller','results'].includes(view??''))history.replaceState(null,'','/dev/gallery'+location.search+location.hash);
     if(this.preparationView)void this.redirectPreparation();
+    if(this.raceView)void this.redirectRaceDisplay();
     if(this.manageView)void this.redirectManagement();
     if(this.qualifyingView)void this.redirectQualifying();
   }
   readonly accountView=location.pathname==='/login'||location.pathname==='/shared/create';
   readonly galleryView=location.pathname==='/dev/gallery'||(location.pathname==='/'&&['public','controller','results'].includes(new URLSearchParams(location.search).get('view')??''));
-  readonly campaignTvView=/^\/campaigns\/[^/]+\/tv$/.test(location.pathname);
   readonly campaignView=location.pathname.startsWith('/campaigns');
   readonly qualifyingView=location.pathname.startsWith('/qualifying/');
   readonly qualifyingReady=signal(!this.qualifyingView);
   // Campaign qualifying calls are made in the Pit Wall dock; starting tyres still use the old page.
   private async redirectQualifying(){
-    const id=encodeURIComponent(location.pathname.split('/')[2]);
-    try{
-      const [lobby,qualifying]=await Promise.all(['/api/lobbies/'+id,'/api/lobbies/'+id+'/qualifying'].map(async path=>{const response=await fetch(apiUrl(path),{cache:'no-store'});return response.ok?await response.json():null;})) as [{campaignId?:string|null}|null,{lifecycle?:string}|null];
-      if(lobby?.campaignId&&qualifying?.lifecycle!=='starting-tyres'){location.replace('/campaigns/'+encodeURIComponent(lobby.campaignId));return;}
-    }catch{}
+    const id=location.pathname.split('/')[2];
+    const [campaignId,lifecycle]=await Promise.all([this.campaignOf(id),fetch(apiUrl('/api/lobbies/'+encodeURIComponent(id)+'/qualifying'),{cache:'no-store'}).then(async response=>response.ok?(await response.json() as {lifecycle?:string}).lifecycle:null).catch(()=>null)]);
+    if(campaignId&&lifecycle!=='starting-tyres'){location.replace('/campaigns/'+encodeURIComponent(campaignId));return;}
     this.qualifyingReady.set(true);
   }
   readonly preparationView=location.pathname.startsWith('/preparation/');
   readonly preparationReady=signal(false);
   // Campaign weekends prepare on the Pit Wall; the old page stays only for lobbies outside a campaign.
   private async redirectPreparation(){
-    const id=location.pathname.split('/')[2],query=new URLSearchParams(location.search);
-    try{
-      const response=await fetch(apiUrl('/api/lobbies/'+encodeURIComponent(id)),{cache:'no-store'});const lobby=response.ok?await response.json() as {campaignId?:string|null}:null;
-      if(lobby?.campaignId){location.replace('/campaigns/'+encodeURIComponent(lobby.campaignId)+(!query.has('team')&&!query.has('open')&&query.get('shared')!=='1'?'/tv':''));return;}
-    }catch{}
+    const query=new URLSearchParams(location.search),campaignId=await this.campaignOf(location.pathname.split('/')[2]);
+    if(campaignId){location.replace('/campaigns/'+encodeURIComponent(campaignId)+(!query.has('team')&&!query.has('open')&&query.get('shared')!=='1'?'/tv':''));return;}
     this.preparationReady.set(true);
+  }
+  private async campaignOf(id:string){
+    try{const response=await fetch(apiUrl('/api/lobbies/'+encodeURIComponent(id)),{cache:'no-store'});return response.ok?(await response.json() as {campaignId?:string|null}).campaignId??null:null;}catch{return null;}
+  }
+  readonly raceReady=signal(!/^\/race\/display\/[^/]+$/.test(location.pathname));
+  // A campaign weekend's shared screen is the Pit Wall TV view; the race display stays for lobbies outside a campaign.
+  private async redirectRaceDisplay(){
+    if(this.raceReady())return;const campaignId=await this.campaignOf(location.pathname.split('/')[3]);
+    if(campaignId){location.replace('/campaigns/'+encodeURIComponent(campaignId)+'/tv');return;}
+    this.raceReady.set(true);
   }
   readonly manageView=location.pathname.startsWith('/shared/manage/');
   readonly sharedReady=signal(!this.manageView);
   // Campaign hosts run the weekend from Race Control on the Pit Wall.
   private async redirectManagement(){
-    try{
-      const response=await fetch(apiUrl('/api/lobbies/'+encodeURIComponent(location.pathname.split('/')[3])),{cache:'no-store'});const lobby=response.ok?await response.json() as {campaignId?:string|null}:null;
-      if(lobby?.campaignId){location.replace('/campaigns/'+encodeURIComponent(lobby.campaignId));return;}
-    }catch{}
+    const campaignId=await this.campaignOf(location.pathname.split('/')[3]);
+    if(campaignId){location.replace('/campaigns/'+encodeURIComponent(campaignId));return;}
     this.sharedReady.set(true);
   }
   readonly openView=location.pathname.startsWith('/shared/open/');

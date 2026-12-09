@@ -19,7 +19,7 @@ public record CampaignDisplaySnapshot(string CampaignId,string CampaignName,long
     IReadOnlyList<CampaignEvent> Calendar,IReadOnlyList<CampaignTeam> Teams,int EventIndex,string WeekendId,
     IReadOnlyList<PreparationReadiness> Readiness,CampaignNextPreparation? NextPreparation,
     IReadOnlyList<ConstructionReadiness>? ConstructionReadiness,DevelopmentPublicSnapshot? Development,
-    bool RostersReady,ChampionshipTable? Standings);
+    bool RostersReady,ChampionshipTable? Standings,string ContentVersion,IReadOnlyList<CampaignEventContribution> Results);
 public record CampaignJoined(CampaignSnapshot Campaign,JoinedLobby Weekend);
 /// <param name="AiFinishes">Host bailout: AI completes preparation for every team that is not final-ready, then the gate proceeds.</param>
 public record CampaignStartInput(string CommandId,bool AiFinishes=false);
