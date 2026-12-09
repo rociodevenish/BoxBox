@@ -61,7 +61,7 @@ public sealed partial class SessionCoordinator
         var input=state.Input with{Session=session,Choices=[],PreSessionOrder=order,Rules=new(retain)};
         if(input.Conditions is not null)input=input with{Conditions=Game.Simulation.Qualifying.SessionConditions(input.Weekends[0].Configuration,input.Seed,session)};
         var revision=state.Revision+1;
-        state=state with{Session=session,Input=input,Revision=revision,WindowRevision=revision,Result=null,Locks=[],TimeoutLocks=[],Lifecycle="awaiting-decisions",Remaining=null};
+        state=state with{Session=session,Input=input,Revision=revision,WindowRevision=revision,Result=null,Locks=[],TimeoutLocks=[],Lifecycle="awaiting-decisions",Remaining=null,Timeline=null};
         var required=RequiredQualifyingTeams(lobby,state);
         var timing=BuildTimingPolicy(lobby,required) with{TimeoutPolicy=state.TimingPolicy.TimeoutPolicy};
         state=FreezeQualifyingPolicies(lobby,state);

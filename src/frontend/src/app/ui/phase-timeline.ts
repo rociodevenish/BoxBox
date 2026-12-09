@@ -1,0 +1,32 @@
+import {Component,OnDestroy,computed,effect,input,signal} from '@angular/core';
+import {apiUrl} from '../api-url';
+
+export interface PhaseTimelineEvent {atMs:number;lap:number|null;kind:string;cars:string[];text:string;spotlight?:boolean;holdMs?:number}
+export interface PhaseTimeline {phase:string;laps:number[];startsAtUtc:string;durationMs:number;events:PhaseTimelineEvent[];result:{classification:unknown[];revealedCalls:{teamId:string;entryId:string;call:string}[]}}
+
+/** Plays a server phase timeline at the shared offset now − startsAt, so every screen shows the same moment. */
+@Component({selector:'app-phase-timeline',template:`
+ @if(timeline();as phase){<section class="phase-timeline" [attr.aria-label]="phase.phase+' playback'" [attr.data-state]="live()?'live':'ended'">
+  <p class="status">@if(live()){<span class="pulse" aria-hidden="true"></span>Live · {{phase.phase}}}@else{{{phase.phase}} playback complete}</p>
+  <div class="spotlight" role="status" aria-live="assertive" aria-label="Spotlight">@if(spotlight();as moment){<strong [attr.data-kind]="moment.kind">{{moment.text}}</strong>}</div>
+  <ol class="feed" role="log" aria-label="Phase feed">@for(event of feed();track event.atMs){<li [attr.data-kind]="event.kind" [class.spotlit]="event.spotlight">{{event.text}}</li>}</ol>
+ </section>}
+ `,styles:[`.phase-timeline{margin:0 0 24px;padding:16px 20px;border:1px solid #394559;border-radius:12px;background:#121d2c}.status{margin:0 0 12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:.8rem;color:#d8e3f2;display:flex;align-items:center;gap:8px}.pulse{width:10px;height:10px;border-radius:50%;background:#ff4d5e;animation:pulse 1.2s ease-in-out infinite}.spotlight{min-height:56px;display:flex;align-items:center}.spotlight strong{display:block;width:100%;padding:12px 16px;border-radius:8px;background:#7a1f2b;color:#fff;font-size:1.15rem;animation:arrive .35s ease-out}.spotlight strong[data-kind=incident]{background:#6b4a12}.feed{list-style:none;margin:12px 0 0;padding:0;max-height:320px;overflow-y:auto;display:flex;flex-direction:column-reverse}.feed li{padding:6px 0;border-top:1px solid #26344a;font-size:.9rem;color:#c4d2e4;overflow-wrap:anywhere}.feed li[data-kind=pace]{color:#85e3ce}.feed li.spotlit{color:#fff;font-weight:700}@keyframes pulse{50%{opacity:.25}}@keyframes arrive{from{transform:translateY(-6px);opacity:0}}@media(prefers-reduced-motion:reduce){.pulse,.spotlight strong{animation:none}}`]})
+export class PhaseTimelineView implements OnDestroy {
+ readonly timeline=input<PhaseTimeline|null>();readonly sessionId=input<string>();
+ private readonly now=signal(Date.now());private readonly skewMs=signal(0);private timer?:ReturnType<typeof setInterval>;private calibrated='';private readonly synced=signal(false);
+ // Until the server clock is known, show nothing rather than a feed at the wrong moment.
+ readonly offset=computed(()=>{const phase=this.timeline();return phase&&this.synced()?this.now()+this.skewMs()-Date.parse(phase.startsAtUtc):-1;});
+ readonly live=computed(()=>{const phase=this.timeline();return !!phase&&this.offset()<phase.durationMs;});
+ readonly feed=computed(()=>(this.timeline()?.events??[]).filter(event=>event.atMs<=this.offset()));
+ readonly spotlight=computed(()=>[...this.feed()].reverse().find(event=>event.spotlight&&this.offset()<event.atMs+(event.holdMs??0))??null);
+ constructor(){effect(()=>{const phase=this.timeline(),id=this.sessionId();if(!phase||!id)return;const key=id+'|'+phase.startsAtUtc;if(key===this.calibrated)return;this.calibrated=key;this.synced.set(false);void this.calibrate(id);});}
+ ngOnDestroy(){clearInterval(this.timer);}
+ private play(){clearInterval(this.timer);this.now.set(Date.now());this.timer=setInterval(()=>{this.now.set(Date.now());if(!this.live())clearInterval(this.timer);},200);}
+ /** Device clocks drift; the server's clock is the shared reference for startsAt. */
+ private async calibrate(id:string){
+  try{const sent=Date.now();const response=await fetch(apiUrl('/api/lobbies/'+id+'/phase-timeline'));if(!response.ok)throw new Error();const position=await response.json() as {serverTimeUtc:string};
+   const received=Date.now();this.skewMs.set(Date.parse(position.serverTimeUtc)-(sent+received)/2);}catch{/* Device clock remains the fallback. */}
+  this.synced.set(true);this.play();
+ }
+}
