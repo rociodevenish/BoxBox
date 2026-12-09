@@ -17,7 +17,7 @@ public record CampaignDisplaySnapshot(string CampaignId,string CampaignName,long
     IReadOnlyList<CampaignEvent> Calendar,IReadOnlyList<CampaignTeam> Teams,int EventIndex,string WeekendId,
     IReadOnlyList<PreparationReadiness> Readiness,CampaignNextPreparation? NextPreparation,
     IReadOnlyList<ConstructionReadiness>? ConstructionReadiness,DevelopmentPublicSnapshot? Development,
-    bool RostersReady,ChampionshipTable? Standings);
+    bool RostersReady,ChampionshipTable? Standings,string ContentVersion,IReadOnlyList<CampaignEventContribution> Results);
 public record CampaignJoined(CampaignSnapshot Campaign,JoinedLobby Weekend);
 public record CampaignStartInput(string CommandId);
 public record CampaignReturnInput(bool NextEvent=false,string? DeviceId=null);

@@ -96,7 +96,7 @@ public sealed partial class CampaignCoordinator(SessionCoordinator weekends,ICam
             return new(snapshot.CampaignId,snapshot.CampaignName??"Campaign",snapshot.Revision,snapshot.Lifecycle,
                 snapshot.Calendar,snapshot.Teams,snapshot.EventIndex,snapshot.WeekendId,snapshot.Readiness,
                 snapshot.NextPreparation,snapshot.ConstructionReadiness,snapshot.Development,
-                snapshot.Acquisition?.AllRostersReady??true,snapshot.Standings);
+                snapshot.Acquisition?.AllRostersReady??true,snapshot.Standings,snapshot.ContentVersion,snapshot.Results??[]);
         }
     }
     private CampaignSnapshot Project(CampaignRecord record)
