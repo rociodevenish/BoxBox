@@ -7,6 +7,7 @@
 </section>
 <ng-template #extras><div class="extras">
  @if(gate();as next){@if(!next.ready&&next.bailout){<button type="button" class="bailout" (click)="bailout.emit()" [disabled]="busy()">{{next.bailout}}</button>}}
+ @if(paused()!==null){<button type="button" class="pause" (click)="pause.emit(!paused())" [disabled]="busy()">{{paused()?'Resume':'Pause'}}</button>}
  @for(team of idle();track team.teamId){<button type="button" (click)="nudge.emit(team.teamId)" [disabled]="busy()">Nudge {{team.name}}</button>}
  @if(invite();as lobby){<details class="invite-players"><summary>Invite players</summary><p>Join code · <strong>{{lobby.joinCode}}</strong></p><a [href]="lobby.joinUrl">Join link</a></details>}
 </div></ng-template>

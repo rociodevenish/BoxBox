@@ -95,12 +95,15 @@ test('Several players run a campaign race from the Pit Wall dock through a Safet
     played=true;
     for(const device of devices)await expect(playbackOf(device)).toBeVisible();
     // The host pause holds every screen on one offset.
-    expect((await request.post('/api/lobbies/'+weekend+'/pause',{headers,data:{}})).ok()).toBeTruthy();
+    await expect(ferrari.getByRole('button',{name:'Pause',exact:true})).toHaveCount(0);await expect(tv.getByRole('region',{name:'Race Control',exact:true})).toHaveCount(0);
+    await raceControl.getByRole('button',{name:'Pause',exact:true}).click();
     for(const device of devices)await expect(playbackOf(device)).toHaveAttribute('data-state','paused');
     const held=await Promise.all(devices.map(feedCount));await page.waitForTimeout(1500);
     expect(await Promise.all(devices.map(feedCount))).toEqual(held);
     const laps=await Promise.all(devices.map(device=>playbackOf(device).locator('.lap').allTextContents()));expect(laps[1]).toEqual(laps[0]);expect(laps[2]).toEqual(laps[0]);
-    expect((await request.post('/api/lobbies/'+weekend+'/resume',{headers,data:{}})).ok()).toBeTruthy();
+    // At phone width the host control folds into More.
+    await page.setViewportSize({width:390,height:844});const more=raceControl.locator('details.more');await more.getByText('More',{exact:true}).click();
+    await more.getByRole('button',{name:'Resume',exact:true}).click();await page.setViewportSize({width:1280,height:900});
     for(const device of devices)await expect(playbackOf(device)).not.toHaveAttribute('data-state','paused');
     await expect.poll(()=>feedCount(page)).toBeGreaterThan(held[0]!+1);
     const [a,b,c]=await Promise.all(devices.map(feedCount));expect(Math.abs(a-b)).toBeLessThanOrEqual(1);expect(Math.abs(a-c)).toBeLessThanOrEqual(1);

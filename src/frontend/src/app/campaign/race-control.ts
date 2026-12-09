@@ -7,7 +7,9 @@ export interface RaceControlInvite {joinCode:string;joinUrl:string}
 @Component({selector:'app-race-control',imports:[NgTemplateOutlet],templateUrl:'./race-control.html',styleUrl:'./race-control.css'})
 export class RaceControl {
  readonly gate=input<RaceControlGate|null>(null);readonly idle=input<{teamId:string;name:string}[]>([]);readonly invite=input<RaceControlInvite|null>(null);readonly busy=input(false);
- readonly proceed=output<void>();readonly bailout=output<void>();readonly nudge=output<string>();
+ /** Whether the race is paused; null when there is no race to pause. */
+ readonly paused=input<boolean|null>(null);
+ readonly proceed=output<void>();readonly bailout=output<void>();readonly nudge=output<string>();readonly pause=output<boolean>();
  private readonly phone=matchMedia('(max-width: 600px)');readonly compact=signal(this.phone.matches);
  constructor(){const sync=()=>this.compact.set(this.phone.matches);this.phone.addEventListener('change',sync);}
  waiting(gate:RaceControlGate){return gate.ready?'All players are Final-Ready':'Waiting on '+gate.waitingOn+' '+(gate.waitingOn===1?'player':'players');}

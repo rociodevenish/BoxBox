@@ -30,7 +30,7 @@
   <p class="mode" [attr.data-mode]="wall.mode" role="status" aria-label="Mode">{{wall.mode}}</p>
   <ol class="weekend-tracker" aria-label="Weekend tracker">@for(step of weekendSteps;track step;let i=$index){<li [class.done]="i<wall.step" [class.current]="i===wall.step" [attr.aria-current]="i===wall.step?'step':null">{{i===wall.step?wall.detail:step}}@if(i!==wall.step){<span class="visually-hidden">{{wall.step>i?', done':', to come'}}</span>}</li>}</ol>
  </section>}
- @if(campaign();as season){@if(!tv&&isHost()&&season.lifecycle!=='season-complete'){<app-race-control [gate]="raceControlGate()" [idle]="idleTeams()" [invite]="lobbyInfo()" [busy]="busy()" (proceed)="passGate()" (bailout)="passGate(true)" (nudge)="nudge($event)" />}}
+ @if(campaign();as season){@if(!tv&&isHost()&&season.lifecycle!=='season-complete'){<app-race-control [gate]="raceControlGate()" [idle]="idleTeams()" [invite]="lobbyInfo()" [busy]="busy()" [paused]="racePaused()" (pause)="setPaused($event)" (proceed)="passGate()" (bailout)="passGate(true)" (nudge)="nudge($event)" />}}
  @if(!tv&&nudged()){<p class="nudge" role="alert">The host is waiting on {{nudged()}}. <button type="button" (click)="nudged.set('')">Dismiss</button></p>}
  @if(error()){<p role="alert">{{error()}}</p>}
  @if(ready()&&!campaign()&&(!user()||user()?.isAnonymous)){<p>Sign in with your permanent account to create a campaign.</p><a href="/login?returnTo=%2Fcampaigns%2Fnew">Sign in</a>}
