@@ -100,4 +100,23 @@ public sealed partial class QualifyingTests
         Assert.Equal(new[]{"All-Out","All-Out","Safe","Safe"},calls.Select(c=>c.GetProperty("call").GetString()));
         Assert.Equal(new[]{"team-01","team-01","team-02","team-02"},calls.Select(c=>c.GetProperty("teamId").GetString()));
     }
+    [Fact]
+    public async Task Host_bailout_on_the_last_window_starts_the_race_and_tells_lobby_screens()
+    {
+        var clock=new Clock();var token=await LobbyTests.Identity(false);
+        await using var server=Server(Store(),clock);using var client=server.CreateClient();var(id,device)=await Ready(client,token);
+        (await client.PostAsJsonAsync($"/api/lobbies/{id}/qualifying",await StartCommand(client,id))).EnsureSuccessStatusCode();
+        await using var hub=Hub(server,token);var lobbies=System.Threading.Channels.Channel.CreateUnbounded<JsonElement>();
+        hub.On<JsonElement>("lobbySnapshot",s=>lobbies.Writer.TryWrite(s));await hub.StartAsync();await hub.InvokeAsync<JsonElement>("SubscribeLobby",id,device);
+        for(var stage=1;stage<=3;stage++)
+        {
+            await QualifyingBailout.FinishOpenWindow(client,id);
+            var state=await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");
+            if(stage<3)(await client.PostAsJsonAsync($"/api/lobbies/{id}/qualifying/continue",new{commandId=Guid.NewGuid().ToString(),phase=stage,windowRevision=state.GetProperty("windowRevision").GetInt64()})).EnsureSuccessStatusCode();
+        }
+        Assert.Equal("grid-ready",(await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying")).GetProperty("lifecycle").GetString());
+        using var wait=new CancellationTokenSource(TimeSpan.FromSeconds(10));JsonElement lobby;
+        do lobby=await lobbies.Reader.ReadAsync(wait.Token);while(lobby.GetProperty("lifecycle").GetString()!="started");
+    }
+
 }

@@ -20,8 +20,11 @@ public static class QualifyingEndpoints
         });
         app.MapPost("/api/lobbies/{id}/qualifying/continue",async(string id,DueTransitionInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>
             await sessions.ContinueQualifying(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
-        app.MapPost("/api/lobbies/{id}/qualifying/finish",async(string id,DueTransitionInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>
-            await sessions.FinishQualifyingWindow(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
+        app.MapPost("/api/lobbies/{id}/qualifying/finish",async(string id,DueTransitionInput input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>
+        {
+            var snapshot=await sessions.FinishQualifyingWindow(id,await auth.Verify(LobbyEndpoints.Token(request)),input);
+            await NotifyRaceStart(hub,sessions,id,app.Logger);return snapshot;
+        });
         app.MapGet("/api/lobbies/{id}/qualifying",(string id,SessionCoordinator sessions)=>sessions.QualifyingPublic(id));
         app.MapGet("/api/lobbies/{id}/phase-timeline",(string id,SessionCoordinator sessions)=>sessions.CurrentPhaseTimeline(id) is {} position?Results.Ok(position):Results.NotFound());
         app.MapGet("/api/lobbies/{id}/qualifying/teams/{teamId}",async(string id,string teamId,string deviceId,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>
@@ -37,10 +40,15 @@ public static class QualifyingEndpoints
             var ack=sessions.SubmitStartingTyres(id,await auth.Verify(LobbyEndpoints.Token(request)),deviceId,teamId,input);
             await sessions.PublishQualifying(id);return ack;
         });
-        app.MapPost("/api/lobbies/{id}/qualifying/teams/{teamId}/choices",async(string id,string teamId,string deviceId,QualifyingCommand input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions)=>
+        app.MapPost("/api/lobbies/{id}/qualifying/teams/{teamId}/choices",async(string id,string teamId,string deviceId,QualifyingCommand input,HttpRequest request,FirebaseIdentity auth,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>
         {
             var ack=sessions.SubmitQualifying(id,await auth.Verify(LobbyEndpoints.Token(request)),deviceId,teamId,input);
-            await sessions.PublishQualifying(id);return ack;
+            await sessions.PublishQualifying(id);await NotifyRaceStart(hub,sessions,id,app.Logger);return ack;
         });
+    }
+    // Closing the last window without weather starts the race, and lobby screens switch streams only on a lobby snapshot.
+    private static async Task NotifyRaceStart(IHubContext<RaceHub> hub,SessionCoordinator sessions,string id,ILogger logger)
+    {
+        var lobby=sessions.LobbyPublic(id);if(lobby.Lifecycle=="started")await LobbyEndpoints.Notify(hub,lobby,logger);
     }
 }
