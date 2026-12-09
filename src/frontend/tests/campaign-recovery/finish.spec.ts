@@ -28,6 +28,7 @@ test('returning host finishes two events and preserves final champions and histo
    await request.post('/api/lobbies/'+weekend+'/pause',{headers,data:{}});await request.post('/api/lobbies/'+weekend+'/resume',{headers,data:{}});
    const q=await(await request.get('/api/lobbies/'+weekend+'/qualifying')).json();
    if(q.lifecycle==='awaiting-decisions'&&!q.paused){const result=await request.post('/api/lobbies/'+weekend+'/qualifying/finish',{headers,data:{commandId:randomUUID(),phase:Number(q.session.substring(1)),windowRevision:q.windowRevision}});expect(result.ok(),await result.text()).toBeTruthy();}
+   else if(q.lifecycle==='grid-ready'){const result=await request.post('/api/lobbies/'+weekend+'/qualifying/lights-out',{headers,data:{}});expect(result.ok(),await result.text()).toBeTruthy();}
    else if(q.lifecycle==='session-result'){const result=await request.post('/api/lobbies/'+weekend+'/qualifying/continue',{headers,data:{commandId:randomUUID(),phase:Number(q.session.substring(1)),windowRevision:q.windowRevision}});expect(result.ok(),await result.text()).toBeTruthy();}
   }
   if(i===29)throw new Error('Real weekend did not finish');
@@ -37,7 +38,7 @@ test('returning host finishes two events and preserves final champions and histo
  await page.goto(campaign);await expect(page.getByRole('heading',{name:'Championship standings',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Event report',exact:true})).toBeVisible();await expect(page.getByText('Lando Norris',{exact:false}).first()).toBeVisible();
  await page.reload();await expect(page.getByRole('heading',{name:'Championship standings',exact:true})).toBeVisible();
  await page.getByRole('link',{name:'Review Autodromo Nazionale Monza report',exact:true}).click();await expect(page.getByText('Championship 0 →',{exact:false}).first()).toBeVisible();
- await page.getByRole('button',{name:'Open next-event preparation',exact:true}).click();await expect(page.getByRole('heading',{name:'Next event · Circuit de Monaco',exact:true})).toBeVisible();
+ await page.getByRole('region',{name:'Race Control',exact:true}).getByRole('button',{name:'Close round',exact:true}).click();await expect(page.getByRole('heading',{name:'Next event · Circuit de Monaco',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Open private development for McLaren',exact:true}).click();
  await page.getByRole('button',{name:'Commit Save · 0 credits',exact:true}).click();
  await page.getByRole('button',{name:'Host: close development · Save for missing teams',exact:true}).click();
@@ -65,7 +66,7 @@ test('returning host finishes two events and preserves final champions and histo
   await expect(page.getByRole('heading',{name:'Event report',exact:true})).toHaveCount(2);
   await expect(page.getByRole('link',{name:'Review Autodromo Nazionale Monza report',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Review Circuit de Monaco report',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:/Start .*weekend|Open next-event preparation|Begin event preparation/})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:/Start .*weekend|Close round|Begin event preparation/})).toHaveCount(0);
  };
  await assertCompleted();
  const preserved=await page.locator('section[id^="report-"]').allTextContents();

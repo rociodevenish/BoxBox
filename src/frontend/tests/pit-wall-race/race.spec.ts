@@ -56,6 +56,7 @@ test('Several players run a campaign race from the Pit Wall dock through a Safet
    await tick(3600);if((await request.get('/api/sessions/'+weekend)).ok())break;
    const q=await(await request.get('/api/lobbies/'+weekend+'/qualifying')).json();const phase=Number(q.session.substring(1));
    if(q.lifecycle==='awaiting-decisions'&&!q.paused)expect((await request.post('/api/lobbies/'+weekend+'/qualifying/finish',{headers,data:{commandId:randomUUID(),phase,windowRevision:q.windowRevision}})).ok()).toBeTruthy();
+   else if(q.lifecycle==='grid-ready')expect((await request.post('/api/lobbies/'+weekend+'/qualifying/lights-out',{headers,data:{}})).ok()).toBeTruthy();
    else if(q.lifecycle==='session-result')expect((await request.post('/api/lobbies/'+weekend+'/qualifying/continue',{headers,data:{commandId:randomUUID(),phase,windowRevision:q.windowRevision}})).ok()).toBeTruthy();
   }
 

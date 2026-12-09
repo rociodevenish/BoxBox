@@ -29,6 +29,7 @@ test('a household creates a package, survives lost acknowledgement and freely se
    await request.post('/api/lobbies/'+weekend+'/pause',{headers,data:{}});await request.post('/api/lobbies/'+weekend+'/resume',{headers,data:{}});
    const q=await(await request.get('/api/lobbies/'+weekend+'/qualifying')).json();
    if(q.lifecycle==='awaiting-decisions'&&!q.paused){const result=await request.post('/api/lobbies/'+weekend+'/qualifying/finish',{headers,data:{commandId:randomUUID(),phase:Number(q.session.substring(1)),windowRevision:q.windowRevision}});expect(result.ok(),await result.text()).toBeTruthy();}
+   else if(q.lifecycle==='grid-ready'){const result=await request.post('/api/lobbies/'+weekend+'/qualifying/lights-out',{headers,data:{}});expect(result.ok(),await result.text()).toBeTruthy();}
    else if(q.lifecycle==='session-result'){const result=await request.post('/api/lobbies/'+weekend+'/qualifying/continue',{headers,data:{commandId:randomUUID(),phase:Number(q.session.substring(1)),windowRevision:q.windowRevision}});expect(result.ok(),await result.text()).toBeTruthy();}
   }
   if(i===29)throw new Error('Real weekend did not finish');
@@ -38,7 +39,7 @@ test('a household creates a package, survives lost acknowledgement and freely se
  await page.reload();await expect(page.getByRole('heading',{name:'Championship standings',exact:true})).toBeVisible();
  await page.setViewportSize({width:1920,height:1080});await page.screenshot({path:captures+'/s15-02-standings-1920.png',fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
  await page.getByRole('link',{name:'Review Autodromo Nazionale Monza report',exact:true}).click();await expect(page.getByText('Championship 0 →',{exact:false}).first()).toBeVisible();
- await page.getByRole('region',{name:'Campaign management',exact:true}).getByRole('button',{name:'Open next-event preparation',exact:true}).click();await expect(page.getByRole('heading',{name:'Next event · Circuit de Monaco',exact:true})).toBeVisible();
+ await page.getByRole('region',{name:'Race Control',exact:true}).getByRole('button',{name:'Close round',exact:true}).click();await expect(page.getByRole('heading',{name:'Next event · Circuit de Monaco',exact:true})).toBeVisible();
  await page.setViewportSize({width:360,height:800});
  await expect(page.getByRole('heading',{name:'Between-event development',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Return to my next-event preparation',exact:true})).toBeDisabled();

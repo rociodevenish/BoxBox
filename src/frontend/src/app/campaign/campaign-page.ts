@@ -24,7 +24,7 @@ interface Weather {rainIntensity:number;wetness:number}
 interface CircuitBrief {sessionId:string;circuit:{name:string;demands:Record<string,number>};weather?:Weather|null;laps?:number}
 interface PreparationReadiness {sessionId:string;revision:number;lifecycle:string;readiness:Campaign['readiness'];circuit?:CircuitBrief['circuit'];weather?:Weather|null;laps?:number}
 interface QualifyingRank {position:number;entryId:string;teamId:string;status:string;timeMilliseconds:number|null}
-interface QualifyingProgress {sessionId:string;revision:number;session:string;lifecycle:string;paused?:boolean;windowRevision?:number;teams:{teamId:string;locked:boolean}[];drivers?:{entryId:string;name:string;teamId:string}[];results?:{session:string;ranking:QualifyingRank[]}[];weather?:Weather|null;timeline?:PhaseTimeline|null}
+interface QualifyingProgress {sessionId:string;revision:number;session:string;lifecycle:string;paused?:boolean;windowRevision?:number;teams:{teamId:string;locked:boolean}[];drivers?:{entryId:string;name:string;teamId:string}[];results?:{session:string;ranking:QualifyingRank[]}[];grid?:QualifyingRank[];weather?:Weather|null;timeline?:PhaseTimeline|null}
 interface RaceCar {driverId:string;name:string;teamId:string;position:number;completedLaps:number;gapToAhead:PublicGap;compound:TyreCompound;tyreAge:number;pitState:string;eligibleAtFinish:boolean|null;completedPitStops:number;isFastestLap:boolean}
 interface RaceProgress {sessionId:string;revision:number;phase:number;lifecycle:string;readiness:{teamId:string;locked:boolean}[]|null;leaderLap:number;totalLaps:number;weather?:Weather|null;paused?:boolean;windowRevision?:number;classification?:RaceCar[];safetyCar?:{driverId:string;incident:string}|null;weatherReaction?:{safetyCarActive:boolean}|null;timeline?:PhaseTimeline|null}
 interface AwaitingTeam {teamId:string;constructorName:string;step:string;status:'Locked'|'Deciding'|'Idle';idleSeconds:number;idleSinceUtc:string|null}
@@ -61,9 +61,11 @@ export class CampaignPage {
  private applyQualifying(snapshot:QualifyingProgress){if(snapshot.sessionId!==this.campaign()?.weekendId||snapshot.revision<(this.qualifyingProgress()?.revision??-1))return;this.qualifyingProgress.set(snapshot);
   // Opening the next window clears the server timeline, but its result stays on screen until that window plays.
   if(snapshot.timeline)this.keptTimeline.set(snapshot.timeline);else if(snapshot.lifecycle!=='awaiting-decisions')this.keptTimeline.set(null);}
- private applyRace(snapshot:RaceProgress){if(snapshot.sessionId!==this.campaign()?.weekendId||snapshot.revision<(this.raceProgress()?.revision??-1))return;
+ private applyRace(snapshot:RaceProgress){if(snapshot.sessionId!==this.campaign()?.weekendId||snapshot.revision<(this.raceProgress()?.revision??-1))return;const was=this.raceProgress()?.lifecycle;
   // The tower keeps the order from before a playback so it does not give away the laps still to play.
-  const playing=!!snapshot.timeline&&snapshot.timeline.startsAtUtc!==this.raceTimelineEnded()&&!!this.raceProgress();if(!playing)this.raceShown.set(snapshot.classification??null);this.raceProgress.set(snapshot);}
+  const playing=!!snapshot.timeline&&snapshot.timeline.startsAtUtc!==this.raceTimelineEnded()&&!!this.raceProgress();if(!playing)this.raceShown.set(snapshot.classification??null);this.raceProgress.set(snapshot);
+  // Only a campaign read commits the finished race, and it brings the Close round gate with it.
+  if(snapshot.lifecycle==='finished'&&was!=='finished'&&!this.tv)void this.reloadCampaign();}
  readonly raceShown=signal<RaceCar[]|null>(null);private readonly raceTimelineEnded=signal('');
  raceTimelineEnd(startsAtUtc:string){this.raceTimelineEnded.set(startsAtUtc);this.raceShown.set(this.raceProgress()?.classification??null);}
  private wantedStreams(){const season=this.campaign();if(!season||season.lifecycle==='season-complete')return [];const id=season.weekendId,preparation=season.nextPreparation?.sessionId??(season.lifecycle==='event-preparation'?id:null),stage=this.lobbyLifecycle();return [...(preparation?['Preparation:'+preparation]:[]),...(stage==='qualifying'?['Qualifying:'+id]:[]),...(stage==='started'?['Public:'+id]:[])];}
@@ -145,6 +147,33 @@ export class CampaignPage {
    detail:row.timeMilliseconds===null?'No time':Math.floor(row.timeMilliseconds/60000)+':'+String(Math.floor(row.timeMilliseconds%60000/1000)).padStart(2,'0')+'.'+String(row.timeMilliseconds%1000).padStart(3,'0'),
    previousPosition:previous?.find(rank=>rank.entryId===row.entryId)?.position??null}));
   return {phase:timeline.phase,rows,calls:timeline.result.revealedCalls.map(call=>({teamName:this.teamName(call.teamId),driverName:names.get(call.entryId)??call.entryId,call:call.call}))};
+ }
+ /** The set grid, held in Result mode until the host presses Lights out. */
+ gridView(){
+  const qualifying=this.qualifyingProgress();if(this.raceProgress()||qualifying?.lifecycle!=='grid-ready'||!qualifying.grid?.length)return null;
+  if(qualifying.timeline&&this.endedTimeline()!==qualifying.timeline.startsAtUtc)return null;
+  const names=new Map((qualifying.drivers??[]).map(driver=>[driver.entryId,driver.name])),own=new Set(this.controlledTeams());
+  const row=(rank:QualifyingRank)=>({position:rank.position,entryId:rank.entryId,driverName:names.get(rank.entryId)??rank.entryId,teamName:this.teamName(rank.teamId)});
+  return {pole:row(qualifying.grid.find(rank=>rank.position===1)??qualifying.grid[0]),own:qualifying.grid.filter(rank=>own.has(rank.teamId)).map(row)};
+ }
+ /** The committed race result, held in Result mode until the host presses Close round. */
+ classificationView(){
+  const season=this.campaign(),race=this.raceProgress();if(season?.lifecycle!=='event-result-committed'||season.nextPreparation||season.development?.status==='open')return null;
+  if(race?.timeline&&this.raceTimelineEnded()!==race.timeline.startsAtUtc)return null;
+  const result=season.results.find(report=>report.eventId===season.calendar[season.eventIndex]?.eventId);if(!result?.result.classification.length)return null;
+  const teamOf=new Map(season.teams.flatMap(team=>team.drivers.map(driver=>[driver.personId,team.teamId] as const))),own=new Set(this.controlledTeams()),cars=new Map((race?.classification??[]).map(car=>[car.position,car]));
+  const rows=[...result.result.classification].sort((a,b)=>a.position-b.position).map(entry=>{const car=cars.get(entry.position),teamId=teamOf.get(entry.personId)??'';
+   return {position:entry.position,personId:entry.personId,driverName:this.driverName(entry.personId),teamName:this.teamName(teamId),own:own.has(teamId),points:this.awarded(result,entry.personId),fastest:!!car?.isFastestLap,
+    strategy:car?car.completedPitStops+(car.completedPitStops===1?' stop':' stops')+' · '+car.compound:''};});
+  const earlier=season.results.filter(report=>report.eventId!==result.eventId),before=earlier.length?this.constructorOrder(earlier):null;
+  const constructors=season.standings.constructors.map(standing=>{const was=before?.get(standing.id);return {teamId:standing.id,teamName:this.teamName(standing.id),position:standing.position,points:standing.points,own:own.has(standing.id),movement:was===undefined||was===standing.position?'–':was>standing.position?'up '+(was-standing.position):'down '+(standing.position-was)};});
+  const fastest=rows.find(row=>row.fastest);
+  return {rows,constructors,winner:rows[0],fastest:fastest?fastest.driverName+' · '+fastest.teamName:null};
+ }
+ // Standings before this round, for the movement column; ties keep the calendar's team order.
+ private constructorOrder(results:Result[]){
+  const season=this.campaign()!,points=new Map(season.teams.map(team=>[team.teamId,results.reduce((total,report)=>total+team.drivers.reduce((sum,driver)=>sum+this.awarded(report,driver.personId),0),0)]));
+  return new Map(season.teams.map(team=>team.teamId).sort((a,b)=>points.get(b)!-points.get(a)!).map((id,index)=>[id,index+1]));
  }
  isHumanTeam(teamId:string){return !!this.teamClaim(teamId)?.playerId;}
  paddockTeams(teams:Team[]){return [...teams.filter(team=>this.isHumanTeam(team.teamId)),...teams.filter(team=>!this.isHumanTeam(team.teamId))];}
@@ -372,8 +401,9 @@ export class CampaignPage {
  async begin(){await this.change('/start',{commandId:this.start});}
  readonly nudged=signal('');
  private liveGate(gate:HostGate|null|undefined,snapshot:PreparationReadiness,nextEvent:boolean){if(gate?.kind!=='start-qualifying'||gate.nextEvent!==nextEvent)return gate;const waitingOn=snapshot.readiness.filter(team=>!team.finalReady).map(team=>team.teamId);return {...gate,waitingOn,ready:snapshot.readiness.length>0&&!waitingOn.length};}
- raceControlGate():RaceControlGate|null{const qualifying=this.qualifyingProgress();if(this.raceStalled())return {label:'Run race phase',ready:false,waitingOn:this.awaiting()!.waitingOn.length,bailout:'AI finishes the rest'};if(this.qualifyingStalled()&&qualifying)return {label:'Run '+qualifying.session,ready:false,waitingOn:this.awaiting()!.waitingOn.length,bailout:'AI finishes the rest'};const gate=this.campaign()?.gate;return gate?.kind==='start-qualifying'?{label:'Start qualifying',ready:gate.ready,waitingOn:gate.waitingOn.length,bailout:'Start now · AI finishes preparation'}:null;}
- async passGate(aiFinishes=false){if(aiFinishes&&this.raceStalled())return this.finishRace();if(aiFinishes&&this.qualifyingStalled())return this.finishQualifying();const gate=this.campaign()?.gate;if(gate?.kind!=='start-qualifying')return;if(gate.nextEvent)await this.startNext(aiFinishes);else await this.change('/start',{commandId:this.start,aiFinishes});}
+ raceControlGate():RaceControlGate|null{const qualifying=this.qualifyingProgress();if(this.raceStalled())return {label:'Run race phase',ready:false,waitingOn:this.awaiting()!.waitingOn.length,bailout:'AI finishes the rest'};if(this.qualifyingStalled()&&qualifying)return {label:'Run '+qualifying.session,ready:false,waitingOn:this.awaiting()!.waitingOn.length,bailout:'AI finishes the rest'};const grid=this.gridView();if(grid)return {label:'Lights out',ready:true,waitingOn:0,bailout:null,status:'Grid set · Pole '+grid.pole.driverName};const gate=this.campaign()?.gate;if(gate?.kind==='close-round')return this.classificationView()?{label:'Close round',ready:true,waitingOn:0,bailout:null,status:'Classification final'}:null;return gate?.kind==='start-qualifying'?{label:'Start qualifying',ready:gate.ready,waitingOn:gate.waitingOn.length,bailout:'Start now · AI finishes preparation'}:null;}
+ async passGate(aiFinishes=false){if(aiFinishes&&this.raceStalled())return this.finishRace();if(aiFinishes&&this.qualifyingStalled())return this.finishQualifying();if(this.gridView())return this.lightsOut();const gate=this.campaign()?.gate;if(gate?.kind==='close-round')return this.prepareNext();if(gate?.kind!=='start-qualifying')return;if(gate.nextEvent)await this.startNext(aiFinishes);else await this.change('/start',{commandId:this.start,aiFinishes});}
+ async lightsOut(){const qualifying=this.qualifyingProgress();if(qualifying)await this.run(async()=>{this.applyQualifying(await this.request<QualifyingProgress>('/api/lobbies/'+qualifying.sessionId+'/qualifying/lights-out',{}));});}
  /** Human teams the host may nudge: idle on the awaiting board and not played on this device. */
  idleTeams(){const own=this.controlledTeams();return (this.awaiting()?.teams??[]).filter(team=>team.status==='Idle'&&!own.includes(team.teamId)).map(team=>({teamId:team.teamId,name:team.constructorName}));}
  async nudge(teamId:string){const id=this.awaitingSession();if(id)await this.run(async()=>{await this.request('/api/lobbies/'+id+'/nudge',{teamId});});}

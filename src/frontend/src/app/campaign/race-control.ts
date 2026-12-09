@@ -1,7 +1,7 @@
 import {Component,input,output,signal} from '@angular/core';
 import {NgTemplateOutlet} from '@angular/common';
 /** One host decision between sessions. The bailout lets AI complete what the waiting players have not, then proceeds. */
-export interface RaceControlGate {label:string;ready:boolean;waitingOn:number;bailout:string|null}
+export interface RaceControlGate {label:string;ready:boolean;waitingOn:number;bailout:string|null;status?:string}
 export interface RaceControlInvite {joinCode:string;joinUrl:string}
 /** Host-only strip on the Pit Wall: the next gate, plus nudges and invites. On a phone everything except the gate folds into More. */
 @Component({selector:'app-race-control',imports:[NgTemplateOutlet],templateUrl:'./race-control.html',styleUrl:'./race-control.css'})
@@ -12,5 +12,5 @@ export class RaceControl {
  readonly proceed=output<void>();readonly bailout=output<void>();readonly nudge=output<string>();readonly pause=output<boolean>();
  private readonly phone=matchMedia('(max-width: 600px)');readonly compact=signal(this.phone.matches);
  constructor(){const sync=()=>this.compact.set(this.phone.matches);this.phone.addEventListener('change',sync);}
- waiting(gate:RaceControlGate){return gate.ready?'All players are Final-Ready':'Waiting on '+gate.waitingOn+' '+(gate.waitingOn===1?'player':'players');}
+ waiting(gate:RaceControlGate){return gate.status??(gate.ready?'All players are Final-Ready':'Waiting on '+gate.waitingOn+' '+(gate.waitingOn===1?'player':'players'));}
 }

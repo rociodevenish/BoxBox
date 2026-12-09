@@ -1,6 +1,7 @@
 import {test,expect,type Browser,type Page} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 import {captures} from '../../playwright.runtime';
+import {neutral} from './neutral';
 const feedOf=(page:Page)=>page.getByRole('log',{name:'Phase feed',exact:true}).getByRole('listitem');
 const sample=(page:Page)=>page.evaluate(()=>({count:document.querySelectorAll('[aria-label="Phase feed"] li').length,at:Date.now()}));
 async function joinAs(browser:Browser,origin:string,invitation:string,name:string,constructor:string){
@@ -8,15 +9,6 @@ async function joinAs(browser:Browser,origin:string,invitation:string,name:strin
  await page.goto(invitation);await page.getByLabel('Your name',{exact:true}).fill(name);await page.getByRole('button',{name:'Join as guest',exact:true}).click();
  await expect(page.getByRole('region',{name:'Event overview',exact:true})).toBeVisible();await page.getByRole('button',{name:'Claim '+constructor,exact:true}).click();
  return page;
-}
-// The TV is a neutral screen: nothing personal, nothing host-only and nothing it could act with.
-async function neutral(tv:Page){
- await expect(tv.getByRole('button')).toHaveCount(0);
- await expect(tv.locator('.own-team')).toHaveCount(0);
- for(const name of ['Race Control','Campaign management','Your team','Your next step','Season credits','Campaign navigation','Your call'])await expect(tv.getByRole('region',{name,exact:true})).toHaveCount(0);
- await expect(tv.getByRole('navigation',{name:'Campaign navigation',exact:true})).toHaveCount(0);
- await expect(tv.getByRole('region',{name:/^Preparation workbench/})).toHaveCount(0);
- await expect(tv.getByText('Invite players',{exact:true})).toHaveCount(0);
 }
 
 test('TV view shows the shared Pit Wall beside a host and a player without the personal or host parts',async({page,browser,request})=>{
