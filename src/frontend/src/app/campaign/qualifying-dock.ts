@@ -1,9 +1,8 @@
 import {Component,computed,effect,input,signal,untracked} from '@angular/core';
 import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
-import {CardImage,imageUrl} from '../ui/content-card.model';
+import {CardImage,portraitUrl} from '../ui/content-card.model';
 import {CallDock,DockCall,DockCar} from '../ui/call-dock';
-import portraits from '../../../public/portraits/manifest.json';
 interface Driver {entryId:string;name:string;slug:string;image?:CardImage|null}
 interface OptionOutlook {approach:string;bestPosition:number;likelyPosition:number;worstPosition:number;mistakePercent:number;warning?:string}
 interface TeamSnapshot {teamId:string;revision:number;assignmentRevision:number;session:string;lifecycle:string;locked:boolean;eligibleDrivers:Driver[];choices:{entryId:string;approach:string}[]|null;outlook?:{entryId:string;options:OptionOutlook[]}[]}
@@ -30,7 +29,7 @@ export class QualifyingDock {
   }catch(error){if(generation!==this.generation)return;this.error.set(error instanceof Failure&&error.status<500?error.message:'Not confirmed by the server. Lock calls again.');if(error instanceof Failure&&error.status===409)await this.load(generation);}
   finally{if(generation===this.generation)this.busy.set(false);}
  }
- private portrait(driver:Driver){if(driver.image)return imageUrl(driver.image);const legacy=portraits.portraits.find(p=>p.driverId===driver.slug);return legacy?'/'+legacy.runtimeUrl.replace(/^\//,''):null;}
+ private portrait(driver:Driver){return portraitUrl(driver.image,driver.slug);}
  private async load(generation=this.generation){
   try{const state=await this.request<TeamSnapshot>(this.root()+'?deviceId='+encodeURIComponent(this.device()));if(generation!==this.generation)return;const previous=this.team();if(previous&&previous.session===state.session&&state.revision<previous.revision)return;if(previous?.session!==state.session)this.changing.set(false);this.team.set(state);}
   catch(error){if(generation===this.generation)this.error.set(error instanceof Error?error.message:'Qualifying unavailable.');}

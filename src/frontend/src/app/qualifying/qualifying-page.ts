@@ -1,6 +1,5 @@
 import {UserNavigation} from '../ui/user-navigation';
-import {CardImage,imageUrl} from '../ui/content-card.model';
-import portraits from '../../../public/portraits/manifest.json';
+import {CardImage,imageUrl,portraitUrl} from '../ui/content-card.model';
 import tracks from '../../../public/tracks/manifest.json';
 import {OpeningHandoff} from '../opening/opening-handoff';
 import {Component,signal} from '@angular/core';
@@ -96,7 +95,7 @@ export class QualifyingPage {
  driver(entryId:string){return this.publicState()?.drivers.find(driver=>driver.entryId===entryId);}
  time(row:Rank){if(row.status!=='valid'||row.timeMilliseconds===null)return 'No time';const minutes=Math.floor(row.timeMilliseconds/60000),seconds=Math.floor(row.timeMilliseconds%60000/1000),milliseconds=row.timeMilliseconds%1000;return minutes+':'+String(seconds).padStart(2,'0')+'.'+String(milliseconds).padStart(3,'0');}
  deadline(value:string){return new Date(value).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
- portrait(driver:Driver){if(driver.image)return imageUrl(driver.image);const legacy=portraits.portraits.find(p=>p.driverId===driver.slug);return legacy?'/'+legacy.runtimeUrl.replace(/^\//,''):null;}
+ portrait(driver:Driver){return portraitUrl(driver.image,driver.slug);}
  circuitImage(state:PublicSnapshot){return state.circuitImage?imageUrl(state.circuitImage):tracks.tracks.find(t=>t.id===state.circuitId)?.url??null;}
  portraitFailed(entryId:string){this.failedPortraits.update(ids=>[...ids,entryId]);}
  lockedCount(state:PublicSnapshot){return state.teams.filter(team=>team.locked).length;}

@@ -1,9 +1,8 @@
 import {Component,computed,effect,input,signal,untracked} from '@angular/core';
 import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
-import {FrozenDriver,imageUrl} from '../ui/content-card.model';
+import {FrozenDriver,portraitUrl} from '../ui/content-card.model';
 import {CallDock,DockCall,DockCar,DockDecision} from '../ui/call-dock';
-import portraits from '../../../public/portraits/manifest.json';
 interface Car {driverId:string;compound:string;tyreAge:number;inPits:boolean;stopQueued:boolean;battleOptions:string[];card?:FrozenDriver|null;safetyCar?:{status:string;canPit:boolean}|null}
 interface PlanCar {driverId:string;pace?:string;pit:string;compound:string|null;battle?:string}
 interface TeamSnapshot {teamId:string;phase:number;revision:number;commandRevision:number;lifecycle:string;windowKind?:string|null;wetTyresEnabled?:boolean|null;controlStatus?:{mode:string}|null;cars:Car[];confirmedPlan:{cars:PlanCar[]}|null}
@@ -50,7 +49,7 @@ export class RaceDock {
   // Battle calls only matter when a rival is within range; the server then offers more than Neutral.
   return battles.length>1?[pace,tyres,{id:'battle',label:'Battle',selected:planned?.battle??'Neutral',options:battles.map(value=>({value,label:value}))}]:[pace,tyres];
  }
- private portrait(car:Car){const image=car.card?.presentation?.image;if(image)return imageUrl(image);const legacy=portraits.portraits.find(p=>p.driverId===car.card?.slug);return legacy?'/'+legacy.runtimeUrl.replace(/^\//,''):null;}
+ private portrait(car:Car){return portraitUrl(car.card?.presentation?.image,car.card?.slug);}
  private async load(generation=this.generation){
   try{const state=await this.request<TeamSnapshot>(this.root()+'?deviceId='+encodeURIComponent(this.device()));if(generation!==this.generation)return;const previous=this.team();if(previous&&previous.phase===state.phase&&state.revision<previous.revision)return;this.team.set(state);}
   catch(error){if(generation===this.generation)this.error.set(error instanceof Error?error.message:'Race unavailable.');}
