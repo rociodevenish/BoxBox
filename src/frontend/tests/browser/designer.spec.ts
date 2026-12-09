@@ -11,6 +11,6 @@ test('browser feedback reports separate client presentation samples and designer
   const record=async()=> (await page.request.get('/api/designer/sessions/'+id+'/record',{headers})).json();
   await expect.poll(async()=> (await record()).timing.presentationSamples.length).toBe(1);
   const sample=(await record()).timing.presentationSamples[0];
-  expect(sample.source).toBe('client-reported-monotonic-page-clock');expect(sample.completion).toBe('skipped');expect(sample.durationMilliseconds).toBeGreaterThanOrEqual(0);
+  expect(sample.source).toBe('client-reported-monotonic-page-clock');expect(sample.completion).toBe('completed');expect(sample.durationMilliseconds).toBeGreaterThanOrEqual(0);
   const verified=await (await page.request.post('/api/designer/replay/verify',{headers,data:await record()})).json();expect(verified.matches).toBe(true);
 });
