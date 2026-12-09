@@ -53,7 +53,7 @@ test('Awaiting decisions and the paddock board follow several players live',asyn
   await prepare(williams,campaign,'Williams',false);
   await expect(headline).toHaveText('All teams locked');await expect(williams.getByRole('region',{name:'Awaiting decisions',exact:true}).getByRole('status')).toHaveText('All teams locked');
 
-  await management.getByRole('button',{name:'Start weekend',exact:true}).click();
+  await page.getByRole('region',{name:'Race Control',exact:true}).getByRole('button',{name:'Start qualifying',exact:true}).click();
   await expect(headline).toHaveText('Waiting on McLaren, Ferrari and Williams');await expect(row('Williams')).toContainText('Q1');await expect(row('Williams')).toContainText('Deciding');
   await expect(board.getByRole('article',{name:'Audi lobby status',exact:true}).locator('.team-status')).toHaveText('AI · Ready');
   await page.setViewportSize({width:360,height:800});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);

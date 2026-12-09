@@ -10,6 +10,7 @@ public record LobbySnapshot(string SessionId,string JoinCode,string JoinUrl,long
  IReadOnlyList<LobbyPlayer> Players,IReadOnlyList<LobbyTeam> Teams,IReadOnlyList<string> RequiredTeams,IReadOnlyList<string> ScriptedTeams,string? DisplayUrl,bool Paused=false,DecisionTimingPolicy? TimingPolicy=null,string? CampaignId=null);
 public record JoinedLobby(LobbySnapshot Lobby,LobbyMember Membership);
 public record ClaimTeamInput(string TeamId,string DeviceId);
+public record NudgeInput(string TeamId);
 public record ReleaseClaimInput(string TeamId,string DeviceId,long AssignmentRevision);
 public record SharedParticipantInput(string Name,string DeviceId);
 public record AssignTeamInput(string TeamId,string? PlayerId,string? DeviceId,string Control);

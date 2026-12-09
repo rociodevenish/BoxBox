@@ -33,7 +33,7 @@ test('Pit Wall header and mode follow the weekend on one live connection',async(
  await phone(page,'prep');
  await page.getByRole('button',{name:'Complete weekend preparation',exact:true}).click();await expect(page.getByRole('region',{name:'Preparation summary',exact:true})).toBeVisible();await expect(page).toHaveURL(campaign);
  const sockets:string[]=[];page.on('websocket',socket=>{if(socket.url().includes('/hubs/race'))sockets.push(socket.url());});
- await page.goto(campaign);await page.getByRole('button',{name:'Start weekend',exact:true}).click();
+ await page.goto(campaign);await page.getByRole('button',{name:'Start qualifying',exact:true}).click();
  await expect(mode).toHaveText('Live');await expect(steps).toHaveText(tracker('Q1',1));await expect(steps.nth(1)).toHaveAttribute('aria-current','step');await expect(now).toHaveText(/^Q1 · (Dry|Rain|Wet track)$/);
  await expect(traits).toHaveCount(3);await phone(page,'qualifying');
  const weekend=await page.evaluate(id=>localStorage.getItem('campaign-weekend:'+id),new URL(campaign).pathname.split('/')[2]);

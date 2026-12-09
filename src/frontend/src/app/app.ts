@@ -31,6 +31,7 @@ export class App {
     const view=new URLSearchParams(location.search).get('view');
     if(location.pathname==='/'&&['public','controller','results'].includes(view??''))history.replaceState(null,'','/dev/gallery'+location.search+location.hash);
     if(this.preparationView)void this.redirectPreparation();
+    if(this.manageView)void this.redirectManagement();
   }
   readonly accountView=location.pathname==='/login'||location.pathname==='/shared/create';
   readonly galleryView=location.pathname==='/dev/gallery'||(location.pathname==='/'&&['public','controller','results'].includes(new URLSearchParams(location.search).get('view')??''));
@@ -47,6 +48,16 @@ export class App {
       if(lobby?.campaignId){location.replace('/campaigns/'+encodeURIComponent(lobby.campaignId)+(!query.has('team')&&!query.has('open')&&query.get('shared')!=='1'?'/tv':''));return;}
     }catch{}
     this.preparationReady.set(true);
+  }
+  readonly manageView=location.pathname.startsWith('/shared/manage/');
+  readonly sharedReady=signal(!this.manageView);
+  // Campaign hosts run the weekend from Race Control on the Pit Wall.
+  private async redirectManagement(){
+    try{
+      const response=await fetch(apiUrl('/api/lobbies/'+encodeURIComponent(location.pathname.split('/')[3])),{cache:'no-store'});const lobby=response.ok?await response.json() as {campaignId?:string|null}:null;
+      if(lobby?.campaignId){location.replace('/campaigns/'+encodeURIComponent(lobby.campaignId));return;}
+    }catch{}
+    this.sharedReady.set(true);
   }
   readonly openView=location.pathname.startsWith('/shared/open/');
   readonly sharedView = location.pathname.startsWith('/shared/');

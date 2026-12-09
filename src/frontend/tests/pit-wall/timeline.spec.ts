@@ -9,8 +9,8 @@ test('Qualifying playback stays in step across devices and a reconnect catches u
  await page.getByLabel('Campaign name').fill('Pit Wall timeline');await page.getByRole('button',{name:'Create campaign',exact:true}).click();
  await page.getByRole('button',{name:'Claim McLaren',exact:true}).click();await page.getByRole('button',{name:'Begin event preparation',exact:true}).click();
  const campaign=page.url();
- await page.getByRole('region',{name:'Your next step',exact:true}).getByRole('link',{name:'Prepare McLaren',exact:true}).click();await page.getByRole('button',{name:'Complete weekend preparation',exact:true}).click();await expect(page).toHaveURL(campaign);
- await page.getByRole('button',{name:'Start weekend',exact:true}).click();
+ await page.getByRole('button',{name:'Complete weekend preparation',exact:true}).click();await expect(page.getByRole('region',{name:'Preparation summary',exact:true})).toBeVisible();await expect(page).toHaveURL(campaign);
+ await page.getByRole('region',{name:'Race Control',exact:true}).getByRole('button',{name:'Start qualifying',exact:true}).click();
  const mode=page.getByRole('region',{name:'Circuit header',exact:true}).getByRole('status',{name:'Mode',exact:true});await expect(mode).toHaveText('Live');
  const weekend=await page.evaluate(id=>localStorage.getItem('campaign-weekend:'+id),new URL(campaign).pathname.split('/')[2]);
  const other=await browser.newContext({reducedMotion:'reduce'});const second=await other.newPage();await second.setViewportSize({width:1280,height:900});
