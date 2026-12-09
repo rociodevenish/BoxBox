@@ -9,9 +9,9 @@ async function joinAs(browser:Browser,origin:string,invitation:string,name:strin
  return page;
 }
 async function prepare(page:Page,campaign:string,constructor:string,practise:boolean){
- await page.goto(campaign);await page.getByRole('region',{name:'Your next step',exact:true}).getByRole('link',{name:'Prepare '+constructor,exact:true}).click();
- if(practise){await page.getByRole('button',{name:'Run Practice Session 1',exact:true}).click();await page.goto(campaign);return;}
- await page.getByRole('button',{name:'Complete weekend preparation',exact:true}).click();await expect(page).toHaveURL(campaign);
+ await page.goto(campaign);const workbench=page.getByRole('region',{name:'Preparation workbench · '+constructor,exact:true});
+ if(practise){await workbench.getByRole('button',{name:'Run Practice Session 1',exact:true}).click();await expect(workbench.getByRole('article',{name:'Practice Session 1 feedback',exact:true})).toBeVisible();return;}
+ await workbench.getByRole('button',{name:'Complete weekend preparation',exact:true}).click();await expect(workbench.getByRole('region',{name:'Preparation summary',exact:true})).toBeVisible();
 }
 
 test('Awaiting decisions and the paddock board follow several players live',async({page,browser,request})=>{
