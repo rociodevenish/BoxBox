@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Game.Domain;
 namespace Game.Application;
 public sealed partial class SessionCoordinator
@@ -11,8 +12,11 @@ public sealed partial class SessionCoordinator
     private const string RecoverySchema="session-recovery-v1";
     private const string ContentVersion="synthetic-dry-presets-v1";
     private sealed record SavedCommand(Guid Id,string Fingerprint,SubmissionAck Ack);
-    private sealed record SavedWindow(DateTimeOffset? Deadline,double? PausedRemaining,DecisionTimingPolicy? TimingPolicy,
-        Dictionary<string,DriverDecision> FrozenTimeoutDecisions,Dictionary<string,string> TimeoutSources,TeamDecisionSource[] LastDecisionSources,bool DeferNextWindow,Dictionary<string,string> ModuleState);
+    // Older saves carry a decision clock. Recovery JSON rejects unknown members, so those fields still load and are then ignored.
+    private sealed record SavedWindow(Dictionary<string,DriverDecision> FrozenTimeoutDecisions,Dictionary<string,string> TimeoutSources,TeamDecisionSource[] LastDecisionSources,bool DeferNextWindow,Dictionary<string,string> ModuleState,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] JsonElement? Deadline=null,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] JsonElement? PausedRemaining=null,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] JsonElement? TimingPolicy=null);
     private sealed record SavedRace(string Id,string Player,string Device,byte[] GrantHash,
         CreateSessionInput Input,RaceConfiguration Configuration,Driver[] Drivers,
         int Phase,long Revision,long WindowRevision,string Lifecycle,bool Paused,
@@ -33,7 +37,7 @@ public sealed partial class SessionCoordinator
         session.AcceptedPlans.Select(p=>p.ToDictionary()).ToArray(),session.RecordedPhases.ToArray(),
         session.AcceptedCommands.Select(p=>new SavedCommand(p.Key,p.Value.Fingerprint,p.Value.Ack)).ToArray(),
         session.ConfirmedPlan,session.Events.ToArray(),session.Presentation,session.EngineEventCursor,session.PresentationPhases,
-        session.PendingPlan,session.PendingCommand,session.PendingFingerprint,session.AutomaticPlans.ToArray(),Window:new(session.DecisionDeadlineUtc,session.PausedRemainingSeconds,session.TimingPolicy,session.FrozenTimeoutDecisions,session.TimeoutSources,session.LastDecisionSources.ToArray(),session.DeferNextWindow,session.ModuleState),Opening:session.OpeningReplay,WindowKind:session.WindowKind,OperationKinds:session.OperationKinds.ToArray(),OperationVersion:"race-operations-v2");
+        session.PendingPlan,session.PendingCommand,session.PendingFingerprint,session.AutomaticPlans.ToArray(),Window:new(session.FrozenTimeoutDecisions,session.TimeoutSources,session.LastDecisionSources.ToArray(),session.DeferNextWindow,session.ModuleState),Opening:session.OpeningReplay,WindowKind:session.WindowKind,OperationKinds:session.OperationKinds.ToArray(),OperationVersion:"race-operations-v2");
     private string Capture(string id)
     {
         var lobby=lobbies.GetValueOrDefault(id);var race=lobby?.Race ?? (active?.Id==id?active:null);
@@ -74,7 +78,7 @@ public sealed partial class SessionCoordinator
         {
             var loaded=lobbies.GetValueOrDefault(id)?.Race ?? active;
             if(loaded is not null)RecoverLegacySafetyCar(loaded);
-            if(loaded?.ScheduledRecovery==true&&!scheduled){loaded.ScheduledRecovery=false;if(loaded.PendingPlan is not null)RecoverPending(loaded);else{RecoverExpiredDecision(loaded);RecoverPresentation(loaded);}}
+            if(loaded?.ScheduledRecovery==true&&!scheduled){loaded.ScheduledRecovery=false;if(loaded.PendingPlan is not null)RecoverPending(loaded);else RecoverPresentation(loaded);}
             else if(loaded?.StorageError==true&&loaded.PendingPlan is not null&&!scheduled)RecoverPending(loaded);
             else if(loaded?.StorageError==true&&!scheduled&&loaded.ModuleState.Remove("retry-legacy-migration-save"))Persist(id);
             return;
@@ -85,7 +89,7 @@ public sealed partial class SessionCoordinator
         if(session is not null)RecoverLegacySafetyCar(session);
         if(scheduled){if(session is not null)session.ScheduledRecovery=true;return;}
         if(session?.PendingPlan is not null)RecoverPending(session);
-        else if(session is not null){RecoverExpiredDecision(session);if(!scheduled)RecoverPresentation(session);}
+        else if(session is not null)RecoverPresentation(session);
     }
     private void RecoverLegacySafetyCar(Session session)
     {
@@ -113,7 +117,6 @@ public sealed partial class SessionCoordinator
             session.AcceptedCommands[Guid.Parse(command.CommandId)]=(fingerprint!,acknowledgement);
         }
         session.PendingPlan=null;session.PendingCommand=null;session.PendingFingerprint=null;
-        session.DecisionDeadlineUtc=null;session.PausedRemainingSeconds=null;
         PhaseCommitted(session);
         if(session.WindowKind is "SafetyCar" or "Weather"&&!lobbies.ContainsKey(session.Id))session.DeferNextWindow=false;
         if((session.Engine.GetState().WeatherReaction is not null || session.WindowKind!="SafetyCar"&&session.Engine.GetState().Interruption is not null)&&session.Lifecycle!="finished")
@@ -178,7 +181,8 @@ public sealed partial class SessionCoordinator
             session.Events=race.Events;session.Presentation=race.Presentation;session.EngineEventCursor=race.EngineEventCursor;
             foreach(var pair in race.PresentationPhases)session.PresentationPhases.Add(pair.Key,pair.Value);
             session.PendingPlan=race.PendingPlan;session.PendingCommand=race.PendingCommand;session.PendingFingerprint=race.PendingFingerprint;
-            if(race.Window is {} window){session.DecisionDeadlineUtc=window.Deadline;session.PausedRemainingSeconds=window.PausedRemaining;session.TimingPolicy=window.TimingPolicy;session.FrozenTimeoutDecisions=window.FrozenTimeoutDecisions;session.TimeoutSources=window.TimeoutSources;session.LastDecisionSources=window.LastDecisionSources;session.DeferNextWindow=window.DeferNextWindow;session.ModuleState=window.ModuleState;}
+            if(race.Window is {} window){session.FrozenTimeoutDecisions=window.FrozenTimeoutDecisions;session.TimeoutSources=window.TimeoutSources;session.LastDecisionSources=window.LastDecisionSources;session.DeferNextWindow=window.DeferNextWindow;session.ModuleState=window.ModuleState;}
+            if(Progress(session).Wakeup is {Kind:"decision"})SaveProgress(session,Progress(session) with{Wakeup=null});
             // Only the historical lifecycle identifies a staging continuation. An incompatible
             // travel hash is rejected above rather than guessed from plan counts or replay results.
             if(race.OperationVersion is null&&race.Lifecycle=="safety-car-ready")session.ModuleState["legacy-safety-car-staging"]="v1";

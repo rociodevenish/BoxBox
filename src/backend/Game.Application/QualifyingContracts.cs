@@ -13,8 +13,7 @@ public sealed record QualifyingDriver(string EntryId,string DriverId,string Name
 public sealed record QualifyingTeamStatus(string TeamId,bool Locked,string? Source);
 public sealed record QualifyingPublicSnapshot(string SessionId,long Revision,string Session,string Lifecycle,bool Paused,
     string CircuitId,string CircuitName,string CircuitSlug,IReadOnlyList<QualifyingDriver> Drivers,
-    IReadOnlyList<QualifyingTeamStatus> Teams,QualifyingResult? Result,DateTimeOffset? DecisionDeadlineUtc,
-    DecisionTimingPolicy TimingPolicy,string RulesVersion,int Retain,string BaselinePolicy,IReadOnlyList<QualifyingResult> Results,IReadOnlyList<QualifyingRank> Grid,long WindowRevision,DateTimeOffset? PresentationDeadlineUtc,
+    IReadOnlyList<QualifyingTeamStatus> Teams,QualifyingResult? Result,string RulesVersion,int Retain,string BaselinePolicy,IReadOnlyList<QualifyingResult> Results,IReadOnlyList<QualifyingRank> Grid,long WindowRevision,DateTimeOffset? PresentationDeadlineUtc,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] CurrentWeather? Weather=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] QualifyingConditions? Conditions=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] bool? WetTyresEnabled=null,

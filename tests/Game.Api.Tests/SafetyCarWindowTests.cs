@@ -74,13 +74,35 @@ public sealed class SafetyCarWindowTests
         (await client.PostAsJsonAsync(route+"/plans",new TeamCommand(Guid.NewGuid().ToString(),own.Phase,own.Revision,[]))).EnsureSuccessStatusCode();
     }
     [Fact]
-    public async Task Shared_window_freezes_allowance_and_deadline_fills_only_missing_team_preserving_recovered_lock()
+    public async Task Household_race_with_no_human_team_runs_through_safety_car_windows_without_waiting()
     {
-        var clock=new DeadlineTests.ControlledClock();var store=new VolatileSessionStore();
-        WebApplicationFactory<Program> Server()=>DeadlineTests.Server(clock).WithWebHostBuilder(builder=>builder.ConfigureServices(services=>{
+        var clock=new DecisionWindowTests.ControlledClock();
+        await using var server=DecisionWindowTests.Server(clock).WithWebHostBuilder(builder=>builder.ConfigureServices(services=>services.AddSingleton<IRacePresets>(new Game.TestFixtures.SafetyCarWindowPresets())));
+        using var client=server.CreateClient();var(id,device)=await DecisionWindowTests.StartShared(client);var route="/api/lobbies/"+id;
+        foreach(var team in new[]{"team-01","team-02"})
+        {
+            (await client.PostAsJsonAsync($"{route}/teams/{team}/control",new{commandId=Guid.NewGuid().ToString(),revision=0,mode="PermanentAi"})).EnsureSuccessStatusCode();
+            var own=(await client.GetFromJsonAsync<TeamSnapshot>($"{route}/teams/{team}?deviceId={device}"))!;
+            (await client.PostAsJsonAsync($"{route}/teams/{team}/plans?deviceId={device}",new TeamCommand(Guid.NewGuid().ToString(),own.Phase,own.CommandRevision,
+                own.Cars.Select(car=>new CarCommand(car.DriverId,"Standard","Stay Out",null,"Neutral")).ToArray()))).EnsureSuccessStatusCode();
+        }
+        var state=(await client.GetFromJsonAsync<PublicSnapshot>("/api/sessions/"+id))!;
+        for(var step=0;step<40&&state.Lifecycle!="finished";step++)
+        {
+            Assert.NotEqual("awaiting-decisions",state.Lifecycle);
+            (await client.PostAsJsonAsync(route+"/continue",new DueTransitionInput(Guid.NewGuid().ToString(),state.Phase,state.WindowRevision))).EnsureSuccessStatusCode();
+            state=(await client.GetFromJsonAsync<PublicSnapshot>("/api/sessions/"+id))!;
+        }
+        Assert.Equal("finished",state.Lifecycle);Assert.Contains(state.Events,e=>e.Kind=="Spin");
+    }
+    [Fact]
+    public async Task Shared_window_freezes_allowance_and_host_bailout_fills_only_missing_team_preserving_recovered_lock()
+    {
+        var clock=new DecisionWindowTests.ControlledClock();var store=new VolatileSessionStore();
+        WebApplicationFactory<Program> Server()=>DecisionWindowTests.Server(clock).WithWebHostBuilder(builder=>builder.ConfigureServices(services=>{
             services.AddSingleton<IRacePresets>(new Game.TestFixtures.SafetyCarWindowPresets());services.AddSingleton<ISessionStore>(store);
         }));
-        await using var server=Server();using var client=server.CreateClient();var(id,device)=await DeadlineTests.StartShared(client);var route="/api/lobbies/"+id;
+        await using var server=Server();using var client=server.CreateClient();var(id,device)=await DecisionWindowTests.StartShared(client);var route="/api/lobbies/"+id;
         var lobby=(await client.GetFromJsonAsync<LobbySnapshot>(route))!;
         foreach(var team in lobby.Teams.Where(team=>team.TeamId is "team-01" or "team-02"))
             (await client.PostAsJsonAsync($"{route}/players/{team.PlayerId}/assistance",new PlayerAssistanceInput("Assisted",true))).EnsureSuccessStatusCode();
@@ -91,7 +113,7 @@ public sealed class SafetyCarWindowTests
                 own.Cars.Select(car=>new CarCommand(car.DriverId,"Standard","Stay Out",null,"Neutral")).ToArray()))).EnsureSuccessStatusCode();
         }
         var interrupted=(await client.GetFromJsonAsync<PublicSnapshot>("/api/sessions/"+id))!;
-        Assert.NotNull(interrupted.SafetyCar);Assert.Equal(120,interrupted.TimingPolicy!.EffectiveSeconds);Assert.Equal(1,interrupted.TimingPolicy.AdditionalSharedTeams);
+        Assert.NotNull(interrupted.SafetyCar);
         var first=(await client.GetFromJsonAsync<TeamSnapshot>($"{route}/teams/team-01?deviceId={device}"))!;
         Assert.NotNull(first.Assistance!.Recommendation);Assert.Empty(first.Assistance.Recommendation.Cars);
         var adviceJson=JsonSerializer.Serialize(first.Assistance.Recommendation,BrowserReplay.JsonOptions);
@@ -103,15 +125,15 @@ public sealed class SafetyCarWindowTests
         await using var recovered=Server();using var restored=recovered.CreateClient();restored.DefaultRequestHeaders.Authorization=client.DefaultRequestHeaders.Authorization;
         var saved=(await restored.GetFromJsonAsync<TeamSnapshot>($"{route}/teams/team-01?deviceId={device}"))!;Assert.NotNull(saved.ConfirmedPlan);
         Assert.Equal(adviceJson,JsonSerializer.Serialize(saved.Assistance!.Recommendation,BrowserReplay.JsonOptions));
-        var before=(await restored.GetFromJsonAsync<PublicSnapshot>("/api/sessions/"+id))!;Assert.Equal(interrupted.DecisionDeadlineUtc,before.DecisionDeadlineUtc);
+        var before=(await restored.GetFromJsonAsync<PublicSnapshot>("/api/sessions/"+id))!;Assert.Equal("awaiting-decisions",before.Lifecycle);
         Assert.Contains(before.Readiness!,team=>team.TeamId=="team-01"&&team.Locked);
-        clock.Advance(TimeSpan.FromSeconds(120));var due=new DueTransitionInput(Guid.NewGuid().ToString(),before.Phase,before.WindowRevision);
-        var closed=await restored.PostAsJsonAsync(route+"/advance-due",due);closed.EnsureSuccessStatusCode();var staged=(await closed.Content.ReadFromJsonAsync<PublicSnapshot>())!;
+        clock.Advance(TimeSpan.FromDays(1));Assert.Equal("awaiting-decisions",(await restored.GetFromJsonAsync<PublicSnapshot>("/api/sessions/"+id))!.Lifecycle);var due=new DueTransitionInput(Guid.NewGuid().ToString(),before.Phase,before.WindowRevision);
+        var closed=await restored.PostAsJsonAsync(route+"/race/finish",due);closed.EnsureSuccessStatusCode();var staged=(await closed.Content.ReadFromJsonAsync<PublicSnapshot>())!;
         Assert.Equal("phase-result",staged.Lifecycle);Assert.Equal(before.RaceTime+180,staged.RaceTime,7);
         Assert.Contains(staged.DecisionSources!,source=>source.TeamId=="team-01"&&source.Source=="human");Assert.Contains(staged.DecisionSources!,source=>source.TeamId=="team-02"&&source.Source=="recommendation-timeout");
         var ownAfter=(await restored.GetFromJsonAsync<TeamSnapshot>($"{route}/teams/team-01?deviceId={device}"))!;Assert.Equal("Hard",ownAfter.Cars[0].Compound);
         var retry=await restored.PostAsJsonAsync($"{route}/teams/team-01/safety-car-plans?deviceId={device}",command);retry.EnsureSuccessStatusCode();Assert.Equal(await accepted.Content.ReadAsStringAsync(),await retry.Content.ReadAsStringAsync());
-        var repeated=(await(await restored.PostAsJsonAsync(route+"/advance-due",due)).Content.ReadFromJsonAsync<PublicSnapshot>())!;Assert.Equal(staged.Revision,repeated.Revision);
+        var repeated=(await(await restored.PostAsJsonAsync(route+"/race/finish",due)).Content.ReadFromJsonAsync<PublicSnapshot>())!;Assert.Equal(staged.Revision,repeated.Revision);
     }
     [Fact]
     public async Task Incident_window_resolves_actual_neutralised_running_once_and_recovery_preserves_restart()

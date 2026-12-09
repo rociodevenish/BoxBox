@@ -88,7 +88,7 @@ public sealed partial class QualifyingTests
     private static async Task<(string Id,string Device)> Ready(HttpClient client,string token,bool twoTeams=false)
     {
         client.DefaultRequestHeaders.Authorization=new("Bearer",token);
-        var joined=await(await client.PostAsJsonAsync("/api/lobbies",new{preset="open-equal",laps=6,seed=17,mode="Competitive",name="Host",decisionSeconds=30,handoffSeconds=10})).Content.ReadFromJsonAsync<JsonElement>();
+        var joined=await(await client.PostAsJsonAsync("/api/lobbies",new{preset="open-equal",laps=6,seed=17,mode="Competitive",name="Host"})).Content.ReadFromJsonAsync<JsonElement>();
         var id=joined.GetProperty("lobby").GetProperty("sessionId").GetString()!;var device=joined.GetProperty("membership").GetProperty("deviceId").GetString()!;
         (await client.PostAsJsonAsync($"/api/lobbies/{id}/claims",new{teamId="team-01",deviceId=device})).EnsureSuccessStatusCode();
         if(twoTeams)
@@ -237,7 +237,7 @@ public sealed partial class QualifyingTests
         (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/resume",new{})).EnsureSuccessStatusCode();
         clock.Advance(3600);Assert.Equal(0,await restarted.Services.GetRequiredService<SessionCoordinator>().SweepWakeups());
         var open=await recovered.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");
-        Assert.Equal("awaiting-decisions",open.GetProperty("lifecycle").GetString());Assert.False(open.TryGetProperty("decisionDeadlineUtc",out var due)&&due.ValueKind!=JsonValueKind.Null);
+        Assert.Equal("awaiting-decisions",open.GetProperty("lifecycle").GetString());Assert.False(open.TryGetProperty("decisionDeadlineUtc",out _));
         var finish=new DueTransitionInput(Guid.NewGuid().ToString(),1,open.GetProperty("windowRevision").GetInt64());
         (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/qualifying/finish",finish)).EnsureSuccessStatusCode();
         var result=await recovered.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");Assert.Equal("session-result",result.GetProperty("lifecycle").GetString());

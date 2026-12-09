@@ -14,12 +14,14 @@ public sealed partial class SessionCoordinator
     private sealed record QualifyingState(string Version,string Session,long WindowRevision,long Revision,
         FrozenPreparationContext Preparation,QualifyingAttemptInput Input,Dictionary<string,QualifyingLock> Locks,Dictionary<string,QualifyingLock> TimeoutLocks,
         Dictionary<string,AcceptedQualifying> Commands,Dictionary<string,AcceptedQualifyingStart> Starts,
-        DecisionTimingPolicy TimingPolicy,DateTimeOffset? Deadline,ScheduledWakeup? Wakeup,
+        DateTimeOffset? Deadline,ScheduledWakeup? Wakeup,
         string Lifecycle="awaiting-decisions",bool Paused=false,double? Remaining=null,QualifyingResult? Result=null,QualifyingAttemptInput[]? Attempts=null,QualifyingResult[]? Results=null,QualifyingRank[]? Grid=null,Dictionary<string,DueTransitionInput>? ContinueCommands=null,Dictionary<string,RecordedQualifyingAdvice>? Assistance=null,
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] StartingTyreState? StartingTyres=null,
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Dictionary<string,QualifyingDraft>? Drafts=null,
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Dictionary<string,AcceptedQualifyingDraft>? DraftCommands=null,
-        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] PhaseTimeline? Timeline=null);
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] PhaseTimeline? Timeline=null,
+        // Older saves carry a decision clock policy. Saved JSON rejects unknown members, so it still loads and is ignored.
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] JsonElement? TimingPolicy=null);
 
     public StartQualifyingAck StartQualifying(string id,AuthIdentity identity,StartQualifyingCommand command)
     {
@@ -56,11 +58,10 @@ public sealed partial class SessionCoordinator
             var input=new QualifyingAttemptInput("Q1",1,lobby.Input.Seed!.Value,frozen.Teams.Select(t=>t.Effective).ToArray(),[],order,new());
             if(input.Weekends[0].Configuration is {Weather:not null,WetTyres:not null} wetConfiguration)
                 input=input with{ModelVersion=Qualifying.WetModelVersion,Conditions=Qualifying.SessionConditions(wetConfiguration,input.Seed,"Q1")};
-            var timing=BuildTimingPolicy(lobby,lobby.RequiredTeams) with{TimeoutPolicy=QualifyingTimeoutDisclosure};
             var revision=lobby.Revision+1;
             var locks=new Dictionary<string,QualifyingLock>();
             var ack=new StartQualifyingAck(key,id,revision,"Q1",frozen.ContextId);
-            var state=new QualifyingState(QualifyingModule,"Q1",revision,revision,frozen,input,locks,[],[],new(){{key,new(fingerprint,ack)}},timing,null,null);
+            var state=new QualifyingState(QualifyingModule,"Q1",revision,revision,frozen,input,locks,[],[],new(){{key,new(fingerprint,ack)}},null,null);
             state=FreezeQualifyingPolicies(lobby,state);
             // Validate the frozen complete policy choices before any mutation.
             _=Qualifying.Resolve(input with{Choices=state.Locks.Values.Concat(state.TimeoutLocks.Values).SelectMany(plan=>plan.Choices).ToArray()});
@@ -160,7 +161,7 @@ public sealed partial class SessionCoordinator
         var circuit=state.Input.Weekends[0].Source.Circuit;
         return new(lobby.Id,state.Revision,state.Session,state.Lifecycle,state.Paused,circuit.Id,circuit.Name,circuit.Slug,AllQualifyingDrivers(state),
             state.Input.Weekends.Select(w=>w.Cars[0].Source.TeamId).Where(team=>state.StartingTyres is not null||QualifyingDrivers(state).Any(d=>d.TeamId==team)).Select(team=>new QualifyingTeamStatus(team,state.StartingTyres is {} tyres?tyres.Locks.ContainsKey(team):state.Locks.ContainsKey(team),state.StartingTyres is {} start?start.Locks.GetValueOrDefault(team)?.Source:state.Locks.GetValueOrDefault(team)?.Source)).ToArray(),
-            state.Result,state.Lifecycle is "awaiting-decisions" or "starting-tyres"?state.Deadline:null,state.TimingPolicy,state.Input.Rules.Version,state.Input.Rules.Retain,state.StartingTyres is null?state.TimingPolicy.TimeoutPolicy:StartingTyreDisclosure,state.Results??[],state.Grid??[],state.WindowRevision,state.Lifecycle=="session-result"?state.Deadline:null,
+            state.Result,state.Input.Rules.Version,state.Input.Rules.Retain,state.StartingTyres is null?QualifyingFallbackDisclosure:StartingTyreDisclosure,state.Results??[],state.Grid??[],state.WindowRevision,state.Lifecycle=="session-result"?state.Deadline:null,
             state.StartingTyres?.Observed??state.Input.Conditions?.Observed,state.Input.Conditions,state.StartingTyres is null?null:true,
             state.StartingTyres is null?null:Enum.GetNames<TyreCompound>(),state.StartingTyres?.Observed is {} observed?StartingSuitability(observed):null,circuit.Image,state.Timeline?.Public(clock.GetUtcNow()));
     }

@@ -15,7 +15,7 @@ public sealed partial class QualifyingTests
         await using var server=Server(Store(),clock);using var client=server.CreateClient();var(id,device)=await Ready(client,token,true);
         (await client.PostAsJsonAsync($"/api/lobbies/{id}/qualifying",await StartCommand(client,id))).EnsureSuccessStatusCode();
         var open=await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/qualifying");
-        Assert.Equal(JsonValueKind.Null,open.GetProperty("decisionDeadlineUtc").ValueKind);
+        Assert.False(open.TryGetProperty("decisionDeadlineUtc",out _));
         var first=$"/api/lobbies/{id}/qualifying/teams/team-01?deviceId={device}";var second=first.Replace("team-01","team-02");
         (await client.PostAsJsonAsync(first.Replace("?","/choices?"),Choice(await client.GetFromJsonAsync<JsonElement>(first),"Safe","Safe"))).EnsureSuccessStatusCode();
         clock.Advance(3600);await server.Services.GetRequiredService<Game.Application.SessionCoordinator>().SweepWakeups();

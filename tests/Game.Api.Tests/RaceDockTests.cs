@@ -57,7 +57,7 @@ public sealed class RaceDockTests
  {
   var clock=new Clock();await using var server=Server(clock);var weekend=await RaceWindow(server,clock);
   var open=await Race(weekend);
-  Assert.Equal(JsonValueKind.Null,open.GetProperty("decisionDeadlineUtc").ValueKind);
+  Assert.False(open.TryGetProperty("decisionDeadlineUtc",out _));
   clock.Advance(3600);await weekend.Sessions.SweepWakeups();
   Assert.Equal("awaiting-decisions",(await Race(weekend)).GetProperty("lifecycle").GetString());
   (await Lock(weekend)).EnsureSuccessStatusCode();

@@ -85,7 +85,7 @@ public sealed class ConstructionConfirmationTests
   Assert.Equal(accepted.Confirmed!.Id,(await retry.GetFromJsonAsync<ConstructionTeamSnapshot>(path))!.Confirmed!.Id);
   if(!handoff)
   {
-   var clock=new DeadlineTests.ControlledClock();
+   var clock=new DecisionWindowTests.ControlledClock();
    await using(var racing=Server().WithWebHostBuilder(b=>b.ConfigureServices(s=>{s.Replace(ServiceDescriptor.Singleton<ISessionStore>(interrupted));s.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));})))
    {
     using var host=racing.CreateClient();host.DefaultRequestHeaders.Authorization=new("Bearer",token);

@@ -24,10 +24,9 @@ public sealed partial class QualifyingTests
         (await client.PostAsJsonAsync($"/api/lobbies/{id}/pause",new{})).EnsureSuccessStatusCode();clock.Advance(50);
         Assert.True((await coordinator.DeliverWakeup(stale)).Paused);
         (await client.PostAsJsonAsync($"/api/lobbies/{id}/resume",new{})).EnsureSuccessStatusCode();
-        var paused=(await client.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;Assert.Null(paused.DecisionDeadlineUtc);
         var resumed=wakeups.Items.Last(w=>w.SessionId==id);Assert.NotEqual(presentation.Generation,resumed.Generation);
         clock.Advance(1);var first=await coordinator.DeliverWakeup(new(id,resumed.Generation,resumed.Phase,resumed.WindowRevision));
-        Assert.Equal("awaiting-decisions",first.Lifecycle);Assert.Equal(0,first.Phase);Assert.Equal(clock.GetUtcNow().AddSeconds(30),first.DecisionDeadlineUtc);
+        Assert.Equal("awaiting-decisions",first.Lifecycle);Assert.Equal(0,first.Phase);
         Assert.Equal(first.WindowRevision,(await coordinator.DeliverWakeup(stale)).WindowRevision);
         Assert.Equal(first.WindowRevision,(await coordinator.DeliverWakeup(new(id,resumed.Generation,resumed.Phase,resumed.WindowRevision))).WindowRevision);
     }
@@ -61,7 +60,7 @@ public sealed partial class QualifyingTests
         }
         var opening=(await client.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;
         Assert.Equal("phase-result",opening.Lifecycle);Assert.Equal(0,opening.Phase);Assert.Equal(1,opening.LeaderLap);
-        Assert.Null(opening.DecisionDeadlineUtc);Assert.NotNull(opening.PresentationDeadlineUtc);Assert.Equal(22,opening.Opening!.Cars.Count);
+        Assert.NotNull(opening.PresentationDeadlineUtc);Assert.Equal(22,opening.Opening!.Cars.Count);
         Assert.Contains(opening.Classification,c=>c.CompletedLaps==0&&c.Progress>0);Assert.All(opening.Classification,c=>Assert.True(c.TyreAge<=1));
         if(last is not null)(await client.PostAsJsonAsync(root+$"/teams/team-01/choices?deviceId={device}",last)).EnsureSuccessStatusCode();
         var before=await client.GetStringAsync($"/api/sessions/{id}");
@@ -73,12 +72,11 @@ public sealed partial class QualifyingTests
         var skip=new DueTransitionInput(Guid.NewGuid().ToString(),0,continuing.WindowRevision);
         (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/continue",skip)).EnsureSuccessStatusCode();
         var first=(await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;
-        Assert.Equal("awaiting-decisions",first.Lifecycle);Assert.Equal(0,first.Phase);Assert.Equal(1,first.LeaderLap);Assert.NotNull(first.DecisionDeadlineUtc);
+        Assert.Equal("awaiting-decisions",first.Lifecycle);Assert.Equal(0,first.Phase);Assert.Equal(1,first.LeaderLap);
         Assert.Equal(opening.RaceTime,first.RaceTime);Assert.Equal(System.Text.Json.JsonSerializer.Serialize(opening.Classification),System.Text.Json.JsonSerializer.Serialize(first.Classification));
         (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/continue",skip)).EnsureSuccessStatusCode();
-        Assert.Equal(first.DecisionDeadlineUtc,(await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!.DecisionDeadlineUtc);
-        clock.Advance(30);
-        (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/advance-due",new DueTransitionInput(Guid.NewGuid().ToString(),0,first.WindowRevision))).EnsureSuccessStatusCode();
+        Assert.Equal(first.WindowRevision,(await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!.WindowRevision);
+        (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/race/finish",new DueTransitionInput(Guid.NewGuid().ToString(),0,first.WindowRevision))).EnsureSuccessStatusCode();
         var resolved=(await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;
         Assert.Equal(6,resolved.LeaderLap);Assert.Equal("finished",resolved.Lifecycle);
         Assert.True(BrowserReplay.Verify(restarted.Services.GetRequiredService<SessionCoordinator>().DesignerRecord(id)).Matches);

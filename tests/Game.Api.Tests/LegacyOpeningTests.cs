@@ -32,7 +32,7 @@ public sealed partial class QualifyingTests
         var window=(await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;
         (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/continue",new DueTransitionInput(Guid.NewGuid().ToString(),0,window.WindowRevision))).EnsureSuccessStatusCode();
         window=(await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;clock.Advance(30);
-        (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/advance-due",new DueTransitionInput(Guid.NewGuid().ToString(),0,window.WindowRevision))).EnsureSuccessStatusCode();
+        (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/race/finish",new DueTransitionInput(Guid.NewGuid().ToString(),0,window.WindowRevision))).EnsureSuccessStatusCode();
         var record=restarted.Services.GetRequiredService<SessionCoordinator>().DesignerRecord(id);
         Assert.Equal(AutomaticRaceStart.LegacyModelVersion,record.Replay.Opening!.Input.ModelVersion);
         var parsed=BrowserReplay.Read(JsonSerializer.SerializeToElement(record,BrowserReplay.JsonOptions));

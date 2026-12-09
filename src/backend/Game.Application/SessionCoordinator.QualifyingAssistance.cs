@@ -4,7 +4,7 @@ namespace Game.Application;
 
 public sealed partial class SessionCoordinator
 {
-    private const string QualifyingTimeoutDisclosure="Unclaimed and missing teams use frozen observation-only choices (qualifying-observation-v1). Safe lowers ceiling/error exposure; Push is normal maximum effort; All-Out raises potential, variance and error exposure. Outcomes remain uncertain. Explicit auto-accept uses recorded advice only at expiry; accepted human locks are preserved.";
+    private const string QualifyingFallbackDisclosure="Unclaimed and missing teams use frozen observation-only choices (qualifying-observation-v1). Safe lowers ceiling/error exposure; Push is normal maximum effort; All-Out raises potential, variance and error exposure. Outcomes remain uncertain. Explicit auto-accept uses recorded advice only when the host lets AI finish the window; accepted human locks are preserved.";
     private sealed record RecordedQualifyingAdvice(QualifyingPolicyPlan Plan,QualifyingAssistance Assistance);
     private QualifyingState FreezeQualifyingPolicies(Lobby lobby,QualifyingState state)
     {

@@ -15,7 +15,7 @@ public sealed class AwaitingStatusTests
     [Fact]
     public async Task Human_teams_move_from_deciding_to_locked_or_idle_and_the_payload_holds_no_decisions()
     {
-        var clock=new DeadlineTests.ControlledClock();
+        var clock=new DecisionWindowTests.ControlledClock();
         await using var server=Server(clock);using var client=server.CreateClient();
         var(id,device)=await Prepared(client);
         var awaiting=$"/api/lobbies/{id}/awaiting";
@@ -47,7 +47,7 @@ public sealed class AwaitingStatusTests
     [Fact]
     public async Task Qualifying_locks_are_published_live_to_the_lobby()
     {
-        var clock=new DeadlineTests.ControlledClock();
+        var clock=new DecisionWindowTests.ControlledClock();
         await using var server=Server(clock);using var client=server.CreateClient();
         var(id,device)=await Prepared(client);
         foreach(var team in new[]{"team-01","team-02"})foreach(var operation in new[]{"practice","confirm"})await Operate(client,id,device,team,operation);
@@ -75,7 +75,7 @@ public sealed class AwaitingStatusTests
     [Fact]
     public async Task A_screen_outside_the_lobby_follows_the_awaiting_stream_alone()
     {
-        var clock=new DeadlineTests.ControlledClock();
+        var clock=new DecisionWindowTests.ControlledClock();
         await using var server=Server(clock);using var client=server.CreateClient();
         var(id,device)=await Prepared(client);
         var received=new List<JsonElement>();
@@ -115,7 +115,7 @@ public sealed class AwaitingStatusTests
     private static async Task<(string Id,string Device)> Prepared(HttpClient client)
     {
         client.DefaultRequestHeaders.Authorization=new("Bearer",await LobbyTests.Identity(false));
-        var joined=await(await client.PostAsJsonAsync("/api/lobbies",new{preset="open-equal",laps=6,seed=17,mode="Competitive",name="Host",decisionSeconds=30,handoffSeconds=10})).Content.ReadFromJsonAsync<JsonElement>();
+        var joined=await(await client.PostAsJsonAsync("/api/lobbies",new{preset="open-equal",laps=6,seed=17,mode="Competitive",name="Host"})).Content.ReadFromJsonAsync<JsonElement>();
         var id=joined.GetProperty("lobby").GetProperty("sessionId").GetString()!;var device=joined.GetProperty("membership").GetProperty("deviceId").GetString()!;
         (await client.PostAsJsonAsync($"/api/lobbies/{id}/claims",new{teamId="team-01",deviceId=device})).EnsureSuccessStatusCode();
         var people=await(await client.PostAsJsonAsync($"/api/lobbies/{id}/participants",new{name="Second",deviceId=device})).Content.ReadFromJsonAsync<JsonElement>();

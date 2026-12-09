@@ -12,7 +12,7 @@ public sealed class AssistanceTests
     [Fact]
     public async Task Per_player_guided_advice_is_frozen_private_and_standard_has_no_recommendation()
     {
-        var clock=new DeadlineTests.ControlledClock();await using var server=Server().WithWebHostBuilder(b=>b.UseSetting("Wakeups:Mode","manual").ConfigureServices(services=>services.AddSingleton<TimeProvider>(clock)));using var client=server.CreateClient();
+        var clock=new DecisionWindowTests.ControlledClock();await using var server=Server().WithWebHostBuilder(b=>b.UseSetting("Wakeups:Mode","manual").ConfigureServices(services=>services.AddSingleton<TimeProvider>(clock)));using var client=server.CreateClient();
         var (id,device,player)=await Setup(client);
         var configured=await client.PostAsJsonAsync($"/api/lobbies/{id}/players/{player}/assistance",new{helpLevel="Guided",autoAcceptRecommendation=true});
         configured.EnsureSuccessStatusCode();
@@ -25,8 +25,8 @@ public sealed class AssistanceTests
         Assert.DoesNotContain("recommendation",await client.GetStringAsync($"/api/sessions/{id}"),StringComparison.OrdinalIgnoreCase);
         var changed=await client.PostAsJsonAsync($"/api/lobbies/{id}/players/{player}/assistance",new{helpLevel="Standard",autoAcceptRecommendation=false});changed.EnsureSuccessStatusCode();
         Assert.Equal(help.GetRawText(),(await client.GetFromJsonAsync<JsonElement>(route)).GetProperty("assistance").GetRawText());
-        clock.Advance(TimeSpan.FromSeconds(91));
-        var closed=await(await client.PostAsJsonAsync($"/api/lobbies/{id}/advance-due",new{commandId=Guid.NewGuid().ToString(),phase=0,windowRevision=1})).Content.ReadFromJsonAsync<JsonElement>();
+        
+        var closed=await(await client.PostAsJsonAsync($"/api/lobbies/{id}/race/finish",new{commandId=Guid.NewGuid().ToString(),phase=0,windowRevision=1})).Content.ReadFromJsonAsync<JsonElement>();
         if(closed.GetProperty("lifecycle").GetString()=="phase-result")
             (await client.PostAsJsonAsync($"/api/lobbies/{id}/continue",new{commandId=Guid.NewGuid().ToString(),phase=0,windowRevision=1})).EnsureSuccessStatusCode();
         var nextHelp=(await client.GetFromJsonAsync<JsonElement>(route)).GetProperty("assistance");Assert.Equal("Standard",nextHelp.GetProperty("helpLevel").GetString());Assert.False(nextHelp.TryGetProperty("recommendation",out _));
@@ -45,7 +45,7 @@ public sealed class AssistanceTests
     [Fact]
     public async Task Recommendation_and_explicit_timeout_acceptance_survive_restart_without_rerolling()
     {
-        var clock=new DeadlineTests.ControlledClock();
+        var clock=new DecisionWindowTests.ControlledClock();
         WebApplicationFactory<Program> Durable()=>Server().WithWebHostBuilder(b=>{
             b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(new Dictionary<string,string?>{{"Persistence:ProjectId","demo-f1game"},{"Persistence:EmulatorHost",Environment.GetEnvironmentVariable("FIRESTORE_EMULATOR_HOST")??"127.0.0.1:19100"},{"Designer:Key","assistance-evidence"}}));
             b.UseSetting("Wakeups:Mode","manual");b.ConfigureServices(s=>s.AddSingleton<TimeProvider>(clock));});
@@ -59,8 +59,8 @@ public sealed class AssistanceTests
         }
         await using var restart=Durable();using var reader=restart.CreateClient();reader.DefaultRequestHeaders.Authorization=new("Bearer",token);
         Assert.Equal(savedAdvice,(await reader.GetFromJsonAsync<JsonElement>($"/api/lobbies/{id}/teams/team-01?deviceId={device}")).GetProperty("assistance").GetRawText());
-        clock.Advance(TimeSpan.FromSeconds(91));
-        var state=await(await reader.PostAsJsonAsync($"/api/lobbies/{id}/advance-due",new{commandId=Guid.NewGuid().ToString(),phase=0,windowRevision=1})).Content.ReadFromJsonAsync<JsonElement>();
+        
+        var state=await(await reader.PostAsJsonAsync($"/api/lobbies/{id}/race/finish",new{commandId=Guid.NewGuid().ToString(),phase=0,windowRevision=1})).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Contains(state.GetProperty("decisionSources").EnumerateArray(),entry=>entry.GetProperty("source").GetString()=="recommendation-timeout");
         reader.DefaultRequestHeaders.Add("X-Designer-Key","assistance-evidence");
         var replay=await reader.GetFromJsonAsync<JsonElement>($"/api/designer/sessions/{id}/record");

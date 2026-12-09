@@ -5,8 +5,8 @@ namespace Game.Application;
 public sealed partial class SessionCoordinator
 {
     private const string RaceTimelineKey="race-timeline";
-    /// <summary>Campaign race windows wait for every lock or the host bailout instead of a decision clock.</summary>
-    private bool Clockless(Session session)=>lobbies.TryGetValue(session.Id,out var lobby)&&CampaignIdFor(lobby) is not null;
+    /// <summary>Only campaign races record the shared lap-by-lap playback.</summary>
+    private bool IsCampaignRace(Session session)=>lobbies.TryGetValue(session.Id,out var lobby)&&CampaignIdFor(lobby) is not null;
     private static PhaseTimeline? RaceTimeline(Session session)=>session.ModuleState.TryGetValue(RaceTimelineKey,out var json)?JsonSerializer.Deserialize<PhaseTimeline>(json):null;
     private static void SaveRaceTimeline(Session session,PhaseTimeline timeline)=>session.ModuleState[RaceTimelineKey]=JsonSerializer.Serialize(timeline);
     public bool HasRaceTimeline(string id){lock(gate){EnsureRecovered(id,true);return lobbies.GetValueOrDefault(id)?.Race is {} race&&RaceTimeline(race) is not null;}}
@@ -28,7 +28,7 @@ public sealed partial class SessionCoordinator
                 var lobby=RequireLobby(id);RequireHost(lobby,identity);
                 session=lobby.Race??throw new SessionFault(SessionFailure.Conflict,"Start the race before finishing a window.");
                 if(session.Paused||session.Lifecycle!="awaiting-decisions"||input.Phase!=session.Phase||input.WindowRevision!=session.WindowRevision)return Project(session);
-                complete=PrepareExpiredPlan(session);display=Project(session);own=ProjectTeam(session);
+                complete=PrepareAiFinishPlan(session);display=Project(session);own=ProjectTeam(session);
             }
             await PublishRace(session,display,own);
             await ResolveCommittedPhase(session,complete,null,null,System.Diagnostics.Stopwatch.GetElapsedTime(session.WindowTimestamp).TotalMilliseconds);
@@ -57,7 +57,7 @@ public sealed partial class SessionCoordinator
     /// <summary>Turns one resolved race operation into the shared lap-by-lap playback. A phase that resolves while the last one still plays is queued behind it.</summary>
     private void RecordRaceTimeline(Session session,string operation,PhaseResult before,RaceEvent[] fresh,IReadOnlyCollection<RaceEvent> selected,IReadOnlyDictionary<string,DriverDecision> complete,PhaseResult result)
     {
-        if(!Clockless(session))return;
+        if(!IsCampaignRace(session))return;
         var lobby=lobbies[session.Id];
         var teams=session.Drivers.ToDictionary(d=>d.Id,d=>d.Team);
         var players=session.Drivers.Where(d=>lobby.RequiredTeams.Contains(d.Team)).Select(d=>d.Id).ToHashSet();

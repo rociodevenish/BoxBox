@@ -23,7 +23,6 @@ public sealed partial class SessionCoordinator
    if(eligible.Count==0||choices.Length==0||choices.Select(choice=>choice.EntryId).Distinct(StringComparer.Ordinal).Count()!=choices.Length||choices.Any(choice=>!eligible.Contains(choice.EntryId)||choice.Approach is not ("Safe" or "Push" or "All-Out")))throw new SessionFault(SessionFailure.InvalidInput,"Choose a legal approach for an eligible driver.");
    var current=CurrentQualifyingDraft(state,teamId);
    if(command.Session!=state.Session||command.Revision!=state.WindowRevision||command.DraftRevision!=(current?.Revision??0)||state.Paused||state.StartingTyres is not null||state.Lifecycle!="awaiting-decisions"||state.Locks.ContainsKey(teamId))throw new SessionFault(SessionFailure.Conflict,"Qualifying choices changed or this team is already locked. Review the saved choices.");
-   if(state.Deadline is {} deadline&&clock.GetUtcNow()>=deadline)throw new SessionFault(SessionFailure.Conflict,"The qualifying deadline has passed.");
    var draft=new QualifyingDraft(state.WindowRevision,(current?.Revision??0)+1,choices);var ack=new QualifyingDraftAck(key,id,teamId,state.Session,draft.Revision);
    var drafts=state.Drafts??[];drafts[teamId]=draft;var commands=state.DraftCommands??[];commands[key]=new(fingerprint,ack);
    state=state with{Drafts=drafts,DraftCommands=commands,Revision=state.Revision+1};lobby.Revision++;WriteQualifying(lobby,state);Persist(id);return ack;
