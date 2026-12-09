@@ -59,7 +59,7 @@ public sealed partial class CampaignCoordinator
    if(record.PreparationEventIndex is {} index)
    {
     if(DevelopmentPending(record))throw new SessionFault(SessionFailure.Conflict,"Close development before preparing or starting the next weekend.");
-    EnsureNext(record,identity);weekends.RefreshCampaignWeekend(record.Calendar[index].SessionId);var readiness=weekends.PreparationPublic(record.Calendar[index].SessionId);
+    EnsureNext(record,identity);weekends.RefreshCampaignWeekend(record.Calendar[index].SessionId);if(input.AiFinishes)FinishPreparationWithAi(record.Calendar[index].SessionId,identity);var readiness=weekends.PreparationPublic(record.Calendar[index].SessionId);
     if(!readiness.Readiness.All(t=>t.FinalReady))throw new SessionFault(SessionFailure.Conflict,"Every assigned team must be final-ready before opening the next weekend.");
     record=record with{EventIndex=index,PreparationEventIndex=null,StartCommandId=null,AdvanceCommandId=command.ToString("D"),Lifecycle="event-preparation",Revision=record.Revision+1};
     try{Write(id,saved.Version,record);}catch(SessionFault fault) when(fault.Failure==SessionFailure.Conflict){record=RequireHost(id,identity).Record;if(record.EventIndex!=index)throw;}
@@ -72,6 +72,17 @@ public sealed partial class CampaignCoordinator
    }
    throw new SessionFault(SessionFailure.Conflict,"Campaign changed concurrently. Refresh and retry.");
   }
+ }
+ private void FinishPreparationWithAi(string sessionId,AuthIdentity identity)
+ {
+  foreach(var team in weekends.PreparationPublic(sessionId).Readiness.Where(t=>!t.FinalReady))weekends.PrepareAbsentCampaignTeam(sessionId,identity,team.TeamId);
+ }
+ private HostGate? Gate(CampaignRecord record,string lifecycle,IReadOnlyList<PreparationReadiness> readiness,CampaignNextPreparation? next)=>
+  lifecycle=="event-preparation"?StartQualifying(readiness,false):next is not null&&!DevelopmentPending(record)?StartQualifying(next.Readiness,true):null;
+ private static HostGate StartQualifying(IReadOnlyList<PreparationReadiness> readiness,bool nextEvent)
+ {
+  var waiting=readiness.Where(t=>!t.FinalReady).Select(t=>t.TeamId).ToArray();
+  return new("start-qualifying",readiness.Count>0&&waiting.Length==0,waiting,nextEvent);
  }
  private CampaignNextPreparation? NextProjection(CampaignRecord record)
  {

@@ -1,6 +1,15 @@
 namespace Game.Application;
 public sealed partial class SessionCoordinator
 {
+ /// <summary>Host-only: resolves the player behind an assigned team so a nudge can reach that player's devices. Nothing changes in the lobby.</summary>
+ public string NudgeTarget(string id,AuthIdentity identity,string teamId)
+ {
+  lock(gate)
+  {
+   var lobby=RequireLobby(id);RequireHost(lobby,identity);
+   return lobby.Assignments.GetValueOrDefault(teamId??"")?.PlayerId??throw new SessionFault(SessionFailure.InvalidInput,"Choose an assigned team to nudge.");
+  }
+ }
  public async Task<LobbySnapshot> SetHouseholdPaused(string id,AuthIdentity identity,bool paused)
  {
   await mutations.WaitAsync();try

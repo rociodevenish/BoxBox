@@ -76,10 +76,11 @@ public sealed class RaceHub(SessionCoordinator sessions,FirebaseIdentity auth,Ho
     }
     public async Task UnsubscribeHouseholdPreparation(string id,string teamId,long revision)
     { subscriptions.Remove(Context.ConnectionId,id,teamId,revision); await Groups.RemoveFromGroupAsync(Context.ConnectionId,$"preparation-household:{id}:{teamId}:{revision}"); }
+    internal static string PlayerGroup(string playerId)=>"player:"+playerId;
     private async Task TrackPresence(string id,AuthIdentity identity,string deviceId)
     {
         var membership=sessions.LobbyMembership(id,identity,deviceId);var lobby=sessions.LobbyPublic(id);
-        await Groups.AddToGroupAsync(Context.ConnectionId,"lobby:"+id);Context.ConnectionAborted.ThrowIfCancellationRequested();
+        await Groups.AddToGroupAsync(Context.ConnectionId,"lobby:"+id);await Groups.AddToGroupAsync(Context.ConnectionId,PlayerGroup(membership.PlayerId));Context.ConnectionAborted.ThrowIfCancellationRequested();
         var snapshot=presence.Connect(Context.ConnectionId,id,lobby.Players.Single(player=>player.PlayerId==membership.PlayerId));
         await Clients.Group("lobby:"+id).SendAsync("lobbyPresence",snapshot);
     }
