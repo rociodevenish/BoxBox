@@ -14,7 +14,7 @@ async function prepare(page:Page,campaign:string,constructor:string){
 }
 const dockOf=(page:Page)=>page.getByRole('region',{name:'Your call',exact:true});
 async function call(page:Page,car:number,approach:string){
- const radio=dockOf(page).getByRole('article').nth(car).getByRole('radio',{name:new RegExp('Approach: '+approach+'$')});await radio.check();
+ const radio=dockOf(page).getByRole('listitem').nth(car).getByRole('radio',{name:new RegExp('Approach: '+approach+'$')});await radio.check();
 }
 
 test('Several players lock qualifying calls in the dock and see them revealed after playback',async({page,browser,request})=>{
@@ -38,8 +38,9 @@ test('Several players lock qualifying calls in the dock and see them revealed af
   const stage=ferrari.locator('.stage-main');await expect(stage.locator(':scope > *').first()).toHaveAttribute('id','your-call');
   expect(await ferrari.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await ferrari.screenshot({path:captures+'/s21-06-dock-390.png',fullPage:true});
-  const hostDock=dockOf(page);await expect(hostDock.getByRole('article')).toHaveCount(2);
-  const firstCar=hostDock.getByRole('article').first();await expect(firstCar.getByRole('radio')).toHaveCount(3);
+  const hostDock=dockOf(page);await expect(hostDock.getByRole('listitem')).toHaveCount(2);
+  const firstCar=hostDock.getByRole('listitem').first();await expect(firstCar.getByRole('radio')).toHaveCount(3);
+  await expect(firstCar.getByRole('article',{name:/ — identity driver card$/})).toBeVisible();
   await expect(firstCar.locator('.range').first()).toHaveText(/^P\d+–P\d+ · likely P\d+$/);await expect(firstCar.locator('.risk').first()).toHaveText(/^\d+% mistake risk$/);
   const lock=hostDock.getByRole('button',{name:'Lock calls',exact:true});await expect(lock).toBeDisabled();
 
@@ -48,9 +49,9 @@ test('Several players lock qualifying calls in the dock and see them revealed af
   await awaiting.getByRole('link',{name:'McLaren',exact:true}).click();await expect(page).toHaveURL(campaign+'#your-call');await expect(hostDock).toBeInViewport();
 
   await call(page,0,'Safe');await call(page,1,'Push');await lock.click();
-  await expect(hostDock.getByRole('status')).toContainText('Change until it plays out');await expect(hostDock.getByRole('article')).toHaveCount(0);
+  await expect(hostDock.getByRole('status')).toContainText('Change until it plays out');await expect(hostDock.getByRole('listitem')).toHaveCount(0);
   await hostDock.getByRole('button',{name:'Change',exact:true}).click();
-  await expect(hostDock.getByRole('article').nth(1).getByRole('radio',{name:/Approach: Push$/})).toBeChecked();
+  await expect(hostDock.getByRole('listitem').nth(1).getByRole('radio',{name:/Approach: Push$/})).toBeChecked();
   await call(page,0,'All-Out');await hostDock.getByRole('button',{name:'Lock calls',exact:true}).click();await expect(hostDock.getByRole('status')).toContainText('Change until it plays out');
 
   // Calls stay out of public payloads while the window is open.

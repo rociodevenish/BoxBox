@@ -36,6 +36,16 @@ export const driverAttributeGroups: readonly DriverAttributeGroup[] = [
   "Consistency",
   "Technical",
 ];
+/** A card that shows who the driver is and nothing private. */
+export function identityCard(id: string, name: string, portraitUrl: string | null, position?: string): DriverCardViewModel {
+  const names = name.trim().split(/\s+/);
+  return {
+    id, firstName: names.slice(0, -1).join(" "), surname: names.at(-1) ?? name,
+    portrait: portraitUrl ? { url: portraitUrl, position } : null, ownership: null,
+    attributes: { Pace: null, Racecraft: null, Tyres: null, Consistency: null, Technical: null },
+    details: [], preferences: [],
+  };
+}
 export function driverName(driver: DriverCardViewModel): string {
   return `${driver.firstName} ${driver.surname}`;
 }

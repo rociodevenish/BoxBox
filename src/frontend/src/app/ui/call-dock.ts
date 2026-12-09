@@ -1,12 +1,14 @@
 import {Component,computed,effect,input,output,signal,untracked} from '@angular/core';
+import {DriverCard} from './driver-card';
+import {DriverCardViewModel} from './driver-card.model';
 
 export interface DockOption {value:string;label:string;range?:string;risk?:string;warning?:string}
 export interface DockDecision {id:string;label:string;options:DockOption[];selected:string|null}
-export interface DockCar {entryId:string;name:string;portrait?:string|null;decisions:DockDecision[]}
+export interface DockCar {entryId:string;name:string;card:DriverCardViewModel;decisions:DockDecision[]}
 export interface DockCall {entryId:string;decisionId:string;value:string}
 
 /** "Your call": the player's cars with only the decisions that apply, committed together. While {@link locked}, it shrinks to one line whose Change asks the owner to reopen it. */
-@Component({selector:'app-call-dock',templateUrl:'./call-dock.html',styleUrl:'./call-dock.css'})
+@Component({selector:'app-call-dock',imports:[DriverCard],templateUrl:'./call-dock.html',styleUrl:'./call-dock.css'})
 export class CallDock {
  readonly cars=input.required<DockCar[]>();
  /** Identifies the decision window; a new round discards choices made for the previous one. */

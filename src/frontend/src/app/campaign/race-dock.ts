@@ -2,6 +2,7 @@ import {Component,computed,effect,input,signal,untracked} from '@angular/core';
 import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
 import {FrozenDriver,portraitUrl} from '../ui/content-card.model';
+import {identityCard} from '../ui/driver-card.model';
 import {CallDock,DockCall,DockCar,DockDecision} from '../ui/call-dock';
 interface Car {driverId:string;compound:string;tyreAge:number;inPits:boolean;stopQueued:boolean;battleOptions:string[];card?:FrozenDriver|null;safetyCar?:{status:string;canPit:boolean}|null}
 interface PlanCar {driverId:string;pace?:string;pit:string;compound:string|null;battle?:string}
@@ -20,7 +21,7 @@ export class RaceDock {
  readonly team=signal<TeamSnapshot|null>(null);readonly busy=signal(false);readonly error=signal('');
  readonly round=computed(()=>{const state=this.team();return state?state.phase+'|'+(state.windowKind??''):'';});
  readonly cars=computed<DockCar[]>(()=>{const state=this.team();if(!state||state.lifecycle!=='awaiting-decisions'||(state.controlStatus&&state.controlStatus.mode!=='Human'))return [];
-  return this.eligible(state).map(car=>({entryId:car.driverId,name:car.card?.name??car.driverId,portrait:this.portrait(car),decisions:this.decisions(state,car)}));});
+  return this.eligible(state).map(car=>({entryId:car.driverId,name:car.card?.name??car.driverId,card:identityCard(car.driverId,car.card?.name??car.driverId,portraitUrl(car.card?.presentation?.image,car.card?.slug),car.card?.presentation?.image?.objectPosition),decisions:this.decisions(state,car)}));});
  private generation=0;
  constructor(){effect(()=>{this.sessionId();this.teamId();this.device();this.user();untracked(()=>{this.generation++;this.team.set(null);this.error.set('');void this.load();});});effect(()=>{this.revision();untracked(()=>{if(this.team()&&!this.busy())void this.load();});});}
  async lock(calls:DockCall[]){
@@ -49,7 +50,6 @@ export class RaceDock {
   // Battle calls only matter when a rival is within range; the server then offers more than Neutral.
   return battles.length>1?[pace,tyres,{id:'battle',label:'Battle',selected:planned?.battle??'Neutral',options:battles.map(value=>({value,label:value}))}]:[pace,tyres];
  }
- private portrait(car:Car){return portraitUrl(car.card?.presentation?.image,car.card?.slug);}
  private async load(generation=this.generation){
   try{const state=await this.request<TeamSnapshot>(this.root()+'?deviceId='+encodeURIComponent(this.device()));if(generation!==this.generation)return;const previous=this.team();if(previous&&previous.phase===state.phase&&state.revision<previous.revision)return;this.team.set(state);}
   catch(error){if(generation===this.generation)this.error.set(error instanceof Error?error.message:'Race unavailable.');}

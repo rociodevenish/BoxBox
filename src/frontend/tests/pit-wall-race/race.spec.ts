@@ -82,7 +82,7 @@ test('Several players run a campaign race from the Pit Wall dock through a Safet
    // In the first window both players lock and the last lock closes it; later the host locks and lets AI finish the rest.
    for(const [n,device] of (windows===1?[page,ferrari]:[page]).entries()){
     const dock=dockOf(device);const lock=dock.getByRole('button',{name:'Lock calls',exact:true});await expect(lock).toBeEnabled();
-    await expect.poll(()=>snapshots.get(device)?.phase).toBe(state.phase);const own=snapshots.get(device)!;const cars=dock.getByRole('article');await expect(cars).toHaveCount(own.cars.filter(car=>own.windowKind==='SafetyCar'?car.safetyCar?.status==='available':!['retired','finished'].includes(car.safetyCar?.status??'')).length);
+    await expect.poll(()=>snapshots.get(device)?.phase).toBe(state.phase);const own=snapshots.get(device)!;const cars=dock.getByRole('listitem');await expect(cars).toHaveCount(own.cars.filter(car=>own.windowKind==='SafetyCar'?car.safetyCar?.status==='available':!['retired','finished'].includes(car.safetyCar?.status??'')).length);
     // Only a car with a rival in range gets a battle call; Safety Car windows have none.
     const inRange=own.windowKind==='SafetyCar'||state.weatherReaction?.safetyCarActive?0:own.cars.filter(car=>car.battleOptions.length>1).length;
     await expect(dock.getByRole('group',{name:'Battle',exact:true})).toHaveCount(inRange);

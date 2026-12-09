@@ -2,6 +2,7 @@ import {Component,computed,effect,input,signal,untracked} from '@angular/core';
 import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
 import {CardImage,portraitUrl} from '../ui/content-card.model';
+import {identityCard} from '../ui/driver-card.model';
 import {CallDock,DockCall,DockCar} from '../ui/call-dock';
 interface Driver {entryId:string;name:string;slug:string;image?:CardImage|null}
 interface OptionOutlook {approach:string;bestPosition:number;likelyPosition:number;worstPosition:number;mistakePercent:number;warning?:string}
@@ -15,7 +16,7 @@ export class QualifyingDock {
  /** Public qualifying revision; any lock or window change moves it. */
  readonly revision=input(-1);
  readonly team=signal<TeamSnapshot|null>(null);readonly busy=signal(false);readonly error=signal('');readonly changing=signal(false);
- readonly cars=computed<DockCar[]>(()=>{const state=this.team();if(!state)return [];return state.eligibleDrivers.map(driver=>({entryId:driver.entryId,name:driver.name,portrait:this.portrait(driver),decisions:[{id:'approach',label:'Approach',
+ readonly cars=computed<DockCar[]>(()=>{const state=this.team();if(!state)return [];return state.eligibleDrivers.map(driver=>({entryId:driver.entryId,name:driver.name,card:identityCard(driver.entryId,driver.name,portraitUrl(driver.image,driver.slug),driver.image?.objectPosition),decisions:[{id:'approach',label:'Approach',
   selected:state.choices?.find(choice=>choice.entryId===driver.entryId)?.approach??null,
   options:(state.outlook?.find(car=>car.entryId===driver.entryId)?.options??[]).map(option=>({value:option.approach,label:option.approach,
    range:'P'+option.bestPosition+'–P'+option.worstPosition+' · likely P'+option.likelyPosition,risk:option.mistakePercent+'% mistake risk',warning:option.warning}))}]}));});
@@ -29,7 +30,6 @@ export class QualifyingDock {
   }catch(error){if(generation!==this.generation)return;this.error.set(error instanceof Failure&&error.status<500?error.message:'Not confirmed by the server. Lock calls again.');if(error instanceof Failure&&error.status===409)await this.load(generation);}
   finally{if(generation===this.generation)this.busy.set(false);}
  }
- private portrait(driver:Driver){return portraitUrl(driver.image,driver.slug);}
  private async load(generation=this.generation){
   try{const state=await this.request<TeamSnapshot>(this.root()+'?deviceId='+encodeURIComponent(this.device()));if(generation!==this.generation)return;const previous=this.team();if(previous&&previous.session===state.session&&state.revision<previous.revision)return;if(previous?.session!==state.session)this.changing.set(false);this.team.set(state);}
   catch(error){if(generation===this.generation)this.error.set(error instanceof Error?error.message:'Qualifying unavailable.');}
