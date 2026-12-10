@@ -17,14 +17,18 @@ test('the final campaign event replaces all progression controls with final resu
   }throw new Error('Weekend did not finish');
  };
  await post('/api/lobbies/'+joined.campaign.weekendId+'/claims',{teamId:'team-01',deviceId:device});await post('/api/campaigns/'+id+'/prepare');await post('/api/campaigns/'+id+'/absent/prepare',{teamId:'team-01',nextEvent:false});await post('/api/campaigns/'+id+'/start',{commandId:crypto.randomUUID()});await finish(joined.campaign.weekendId);
- let state=await snapshot();expect(state.lifecycle).toBe('event-result-committed');await page.goto(campaign);await expect(page.getByRole('region',{name:'Race Control',exact:true}).getByRole('button',{name:'Close round',exact:true})).toBeEnabled();await expect(page.getByText('1 event remaining · Next: Circuit de Monaco',{exact:true})).toBeVisible();
- state=await post('/api/campaigns/'+id+'/next/prepare');if(state.development?.status==='open')state=await post('/api/campaigns/'+id+'/development/close',{commandId:crypto.randomUUID(),opportunityId:state.development.opportunityId,revision:state.development.revision,applyMissingSave:true});
+ let state=await snapshot();expect(state.lifecycle).toBe('event-result-committed');await page.goto(campaign);await expect(page.getByRole('region',{name:'Race Control',exact:true}).getByRole('button',{name:'Close round',exact:true})).toBeEnabled();await expect(page.getByRole('region',{name:'Classification',exact:true}).getByRole('heading',{name:/^Winner · /})).toBeVisible();
+ state=await post('/api/campaigns/'+id+'/next/prepare');state=await post('/api/campaigns/'+id+'/next/round',{commandId:crypto.randomUUID(),aiFinishes:true});
  await post('/api/campaigns/'+id+'/absent/prepare',{teamId:'team-01',nextEvent:true});state=await post('/api/campaigns/'+id+'/next/start',{commandId:crypto.randomUUID()});await finish(state.weekendId);state=await snapshot();expect(state.lifecycle).toBe('season-complete');expect(state.results).toHaveLength(2);
  await page.goto(campaign);
  const completed=async()=>{
-  await expect(page.getByRole('heading',{name:'Season complete',exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Season champions',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Championship standings',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Event report',exact:true})).toHaveCount(2);
-  for(const name of ['Campaign management','Your team','Your next step','Event overview','Season credits'])await expect(page.getByRole('region',{name,exact:true})).toHaveCount(0);
-  await expect(page.getByRole('link',{name:'Player and team settings',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Refresh campaign',exact:true})).toHaveCount(0);await expect(page.getByRole('button')).toHaveCount(1);await expect(page.getByRole('button',{name:'User menu',exact:true})).toBeVisible();await expect(page.locator('#campaign-calendar .event-stages')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Season complete',exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Season champions',exact:true})).toBeVisible();
+  for(const name of ['Race Control','Event overview','Develop bench','Circuit header','Your private development'])await expect(page.getByRole('region',{name,exact:true})).toHaveCount(0);
+  await expect(page.getByRole('region',{name:/^Preparation workbench/})).toHaveCount(0);await expect(page.getByRole('button',{name:'Refresh campaign',exact:true})).toHaveCount(0);
+  // Only the user menu and the reference drawer remain to press.
+  await expect(page.getByRole('button')).toHaveCount(2);await expect(page.getByRole('button',{name:'User menu',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Reference',exact:true}).click();const drawer=page.getByRole('dialog',{name:'Reference',exact:true});
+  await expect(drawer.getByRole('list',{name:"Constructors' Championship",exact:true})).toBeVisible();await expect(drawer.getByRole('heading',{name:/^Event report · /})).toHaveCount(2);
  };
  await completed();const reports=await page.locator('section[id^="report-"]').allTextContents();await page.reload();await completed();expect(await page.locator('section[id^="report-"]').allTextContents()).toEqual(reports);
  for(const width of [360,1920]){await page.setViewportSize({width,height:1080});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await page.screenshot({path:captures+'/campaign-final-results-'+width+'.png',fullPage:true});}

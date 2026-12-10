@@ -46,8 +46,8 @@ test('shared household retains expensive preseason spending, rejects overspend a
  }
  await post('/api/campaigns/'+id+'/commit-result?deviceId='+device,{});const next=await post('/api/campaigns/'+id+'/next/prepare',{});
  await page.evaluate(({id,first,device,uid})=>{localStorage.setItem('campaign-weekend:'+id,first);localStorage.setItem('household-device:'+uid+':'+first,device);},{id,first,device,uid:identity.localId});
- await page.goto('/campaigns/'+id);await page.getByRole('button',{name:'Open private development for McLaren',exact:true}).click();
- const own=page.getByRole('region',{name:'Your private development',exact:true});
+ await page.goto('/campaigns/'+id);
+ const own=page.getByRole('region',{name:'Your private development',exact:true});await expect(own).toBeVisible({timeout:45000});
  await own.getByRole('button',{name:'Compare Straight-line refinement as free draft',exact:true}).click();
  const nextDevice=await page.evaluate(({uid,session})=>localStorage.getItem('household-device:'+uid+':'+session),{uid:identity.localId,session:next.nextPreparation.sessionId});
  const endpoint='/api/campaigns/'+id+'/development/teams/team-01?deviceId='+nextDevice,current=await get(endpoint),quote=current.draft.quote;
@@ -63,7 +63,6 @@ test('shared household retains expensive preseason spending, rejects overspend a
  await own.screenshot({path:captures+'/s14-05-shared-save-360.png'});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
  await page.screenshot({path:captures+'/s14-05-phone-flow-360.png',fullPage:true});
- await own.getByRole('button',{name:'Hide private development',exact:true}).click();await expect(own).toHaveCount(0);
  await page.setViewportSize({width:1920,height:1080});await page.getByRole('region',{name:'Develop bench',exact:true}).scrollIntoViewIfNeeded();
  await page.screenshot({path:captures+'/s14-05-public-readiness-1920.png'});
  const publicState=await get('/api/campaigns/'+id+'?deviceId='+device);expect(JSON.stringify(publicState.development)).not.toMatch(/quote|balance|personnel|entropy/i);

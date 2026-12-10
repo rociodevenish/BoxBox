@@ -1,11 +1,11 @@
 import {test,expect} from '@playwright/test';
 import {captures} from '../../playwright.runtime';
+import {hostCampaign} from '../pit-wall/flow';
 test('personnel candidate presents fictional staff and implemented development effects through a complete phone hire',async({page,request})=>{
  let authorization='';page.on('request',req=>{if(req.url().includes('/api/campaigns')&&req.headers()['authorization'])authorization=req.headers()['authorization'];});
- await page.setViewportSize({width:360,height:800});await page.goto('/shared/new');
- await page.getByLabel('Your name').fill('Roster host');await page.getByLabel('Email').fill('roster-'+Date.now()+'@example.test');await page.getByLabel('Password').fill('Local-test-password-123');await page.getByRole('button',{name:'Create account',exact:true}).click();await expect(page.getByRole('button',{name:'Create lobby',exact:true})).toBeEnabled();
- await page.goto('/');await page.getByRole('link',{name:'Create campaign',exact:true}).click();await page.getByLabel('Personnel',{exact:true}).selectOption('acquisition');await page.getByLabel('Content pack',{exact:true}).selectOption('release-2026-personnel-rc1');const creation=page.waitForResponse(response=>response.url().endsWith('/api/campaigns')&&response.request().method()==='POST');await page.getByRole('button',{name:'Create campaign',exact:true}).click();const created=await creation;expect(created.ok(),await created.text()).toBeTruthy();
- await expect(page.getByRole('heading',{name:'Personnel acquisition',exact:true})).toBeVisible();const picker=(await page.getByText(/^Current picker:/).textContent())!.split(': ')[1].split(' · ')[0];
+ await page.setViewportSize({width:360,height:800});
+ await hostCampaign(page,{host:'Roster host',email:'roster-'+Date.now()+'@example.test',personnel:'acquisition',content:'release-2026-personnel-rc1',claim:null});
+ await expect(page.getByRole('region',{name:'Acquisition progress',exact:true}).getByRole('heading',{name:'Build your roster',exact:true})).toBeVisible();const picker=(await page.getByText(/^Current picker:/).textContent())!.split(': ')[1].split(' · ')[0];
  await page.getByRole('button',{name:'Claim '+picker,exact:true}).click();await page.getByRole('button',{name:'Open personnel for '+picker,exact:true}).click();
  const cards=page.getByRole('region',{name:'Reserved personnel offers'});await expect(cards.getByRole('article')).toHaveCount(3);await expect(cards.locator('.staff-fallback')).toHaveCount(3);
  await expect(cards.getByText('Future economy effects',{exact:false})).toHaveCount(0);await expect(cards.getByText(/Efficiency contributes once to the bounded development discount/)).toHaveCount(3);

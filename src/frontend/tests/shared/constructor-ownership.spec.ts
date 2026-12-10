@@ -34,7 +34,8 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
   const row=overview.getByRole('article',{name:'Ferrari lobby status',exact:true});
   const team=await row.getByRole('heading',{name:'Ferrari',exact:true}).boundingBox(),assigned=await row.locator('.team-player').boundingBox(),stage=await row.locator('.team-stage').boundingBox(),roster=await row.locator('.team-roster').boundingBox();
   expect(assigned!.y).toBeGreaterThanOrEqual(team!.y+team!.height);expect(stage!.x).toBeGreaterThan(team!.x);expect(roster!.x).toBeGreaterThan(stage!.x);
-  if(width===1920)expect((await row.boundingBox())!.height).toBeLessThanOrEqual(80);
+  // Wide rows keep team, stage and roster on one line: no cell wraps below another.
+  if(width===1920){const tallest=await row.locator(':scope > *').evaluateAll(cells=>Math.max(...cells.map(cell=>cell.getBoundingClientRect().height)));expect((await row.boundingBox())!.height).toBeLessThanOrEqual(tallest+20);}
 
  }
  const management=page.getByRole('region',{name:'Race Control',exact:true});
