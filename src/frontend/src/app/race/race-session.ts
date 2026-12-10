@@ -289,7 +289,7 @@ export class RaceSession {
         try {
             const special=team.windowKind==='SafetyCar';
             const endpoint=special?'safety-car-plans':'plans';
-            const payload=special?{...command,cars:command.cars.map(car=>({driverId:car.driverId,pit:car.pit,compound:car.compound}))}:command;
+            const payload=special?{commandId:command.commandId,phase:command.phase,revision:command.revision,cars:command.cars.map(car=>({driverId:car.driverId,pit:car.pit,compound:car.compound}))}:command;
             const ack = await this.request<Acknowledgement>(this.householdTeam ? '/api/lobbies/'+this.id+'/teams/'+this.householdTeam+'/'+endpoint+'?deviceId='+encodeURIComponent(this.householdDevice) : '/api/sessions/' + this.id + '/'+endpoint, payload, this.householdTeam ? await this.householdUser!.getIdToken() : this.capability);
             if(generation!==this.privateGeneration || submittedTeam!==this.householdTeam)return;
             if (this.team()?.phase !== command.phase) return;
