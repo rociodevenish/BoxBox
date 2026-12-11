@@ -69,7 +69,9 @@ test('campaign lobby shows presence while protected guest claims can be relinqui
   const ferrari=taylor.getByRole('region',{name:'Event overview',exact:true}).getByRole('article',{name:'Ferrari lobby status',exact:true});await expect(ferrari).toContainText('Sam guest');await expect(ferrari.getByRole('button',{name:'Claim Ferrari',exact:true})).toHaveCount(0);
   await sam.close();await expect(people.getByRole('article',{name:'Ferrari lobby status',exact:true}).getByRole('img',{name:'Offline',exact:true})).toBeVisible();await expect(ferrari).toContainText('Sam guest');
   const returningSam=await samContext.newPage();await returningSam.goto(campaign);await returningSam.getByRole('button',{name:'Revoke Ferrari selection',exact:true}).click();
-  await expect(ferrari).toContainText('Last used by Sam guest');await taylor.getByRole('button',{name:'Claim Ferrari',exact:true}).click();
+  await expect(ferrari).toContainText('Last used by Sam guest');
+  const claimed=taylor.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith('/claims'),{timeout:10000});
+  await taylor.getByRole('button',{name:'Claim Ferrari',exact:true}).click();const claim=await claimed;expect(claim.status(),await claim.text()).toBe(200);
   await expect(taylor.getByRole('article',{name:'Ferrari lobby status',exact:true})).toHaveClass(/own-team/);await expect(returningSam.getByRole('button',{name:'Revoke Ferrari selection',exact:true})).toHaveCount(0);
  }finally{await samContext.close();await taylorContext.close();}
 });
