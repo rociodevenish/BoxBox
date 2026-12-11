@@ -30,15 +30,56 @@ The race order ranked by laps completed, then progress within the current lap.
 A team's Aero, Mechanical and Tyres choices for both cars at one event. Setup redistributes performance through compromises.
 _Avoid_: Upgrade, Race Package
 
+**Practice Session**:
+An optional preparation run of a team's chosen Race Package and Weekend Setup, providing feedback for both drivers.
+
 **Practice Assessment**:
-The one lightweight assessment of a confirmed provisional Weekend Setup, giving feedback for both drivers before final revision.
-_Avoid_: Practice Session, Reroll
+The recorded uncertain feedback from one Practice Session, tied to the Race Package and Weekend Setup tested in that session.
+_Avoid_: Reroll
 
 **Final-Ready**:
 A team's confirmed preparation awaiting the start of qualifying. Its readiness is distinct from the qualifying lock.
 
 **Qualifying Lock**:
 The moment qualifying begins and every team's Weekend Setup and selected Race Package become fixed for the weekend.
+
+**Pit Wall**:
+The one campaign page every player, the host and the TV use for the whole Campaign Event. Its mode follows the weekend; it shows what is happening now and what each player must decide.
+_Avoid_: Campaign hub, Dashboard
+
+**Phase Timeline**:
+The ordered playback of a resolved qualifying or race phase, published once by the server with a start time and event offsets so every screen shows the same moment.
+
+**Spotlight**:
+A Phase Timeline event, an incident or overtake involving a player's car, that holds the banner during playback.
+
+**Host Gate**:
+A host decision that moves the weekend to its next session: Start qualifying, Lights out, Close round or Start Round N. It is inactive until every human team is ready, and it names how many players it waits on.
+
+**AI Bailout**:
+The host's way through a Host Gate or an open decision window before every player is ready: AI completes the remaining teams' decisions, with disclosure, and then the gate proceeds or the window closes. Accepted locks stay. Household lobbies show it as **AI finishes the rest**.
+_Avoid_: Force start
+
+**Decision window**:
+A qualifying session, starting-tyre choice or race phase that waits for every required human team to lock. It has no clock: only the last lock or the AI Bailout closes it.
+_Avoid_: Deadline, timeout
+
+**Race Control**:
+The host's strip on the Pit Wall that shows the open Host Gate, the AI Bailout, idle players to nudge and invitations. Only the host sees it; the TV never does.
+_Avoid_: Host controls page, Management page
+
+**Dock**:
+The Pit Wall panel where a player makes and locks the calls an open decision window waits on, one driver card per car. It shows only that player's teams and never appears on the TV.
+_Avoid_: Controller
+
+**Awaiting Decisions Board**:
+The public list of human teams in the current stage with each one's status: Locked, Deciding or Idle. It never shows the choices themselves.
+
+**Develop Bench**:
+The between-rounds Pit Wall view where a player funds one Development Opportunity, or skips, for each controlled team before the host starts the next round.
+
+**Reference Drawer**:
+The Pit Wall drawer that holds the calendar, standings, credits, settings and round reports, out of the way of the current stage.
 
 **Driver Preference**:
 A compatibility trait describing how a driver likes the car to behave. Adaptability moderates the effect of a mismatch.
@@ -49,6 +90,19 @@ The supported performance inputs resulting from a car, driver and selected weeke
 
 **Campaign**:
 A season of ordered Grand Prix weekends with continuing team ownership, driver identities and championship results.
+
+**Lobby**:
+The gathering place showing currently connected campaign players and invitations to join.
+_Avoid_: Household as a separate thing a player must create.
+
+**Lobby Presence**:
+A player's current connection to the campaign. Presence ends on disconnect without ending constructor ownership or a guest claim.
+
+**Constructor Claim**:
+A player's exclusive selection of a constructor in a campaign. Account-owned selections persist across events; a guest must explicitly relinquish an active claim before another player can take it.
+
+**Last Used By**:
+The historical guest name shown on an available constructor after relinquishment. It conveys no current ownership or control permission.
 
 **Campaign Calendar**:
 The fixed ordered set of circuit events chosen for a campaign.

@@ -3,16 +3,26 @@ using Game.Simulation;
 using System.Collections.Immutable;
 namespace Game.Application;
 
-public record CreateCampaignInput(string CommandId,string Name,string Mode="Competitive",string Calendar="short",int Seed=123,int Laps=6,ChampionshipPoints? Points=null,string PersonnelMode="preset",string? ContentVersion=null);
+public record CreateCampaignInput(string CommandId,string Name,string Mode="Competitive",string Calendar="short",int Seed=123,int Laps=6,ChampionshipPoints? Points=null,string PersonnelMode="preset",string? ContentVersion=null,
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? CampaignName=null);
 public record CampaignEvent(string EventId,int Order,string TrackId,string TrackName,string TrackSlug,string TrackVersion,string SessionId,string? SourceEventId=null,string? EventName=null,string? WeekendStart=null,string? WeekendEnd=null,string? Summary=null,
  [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] CardImage? Image=null);
 public record CampaignDriver(string PersonId,string Name,string Slug,string EntryId,string SourceVersion);
 public record CampaignTeam(string TeamId,string ConstructorId,string ConstructorName,IReadOnlyList<CampaignDriver> Drivers);
 public record CampaignSnapshot(string CampaignId,long Revision,string Lifecycle,string ContentVersion,string CalendarVersion,
     string Mode,IReadOnlyList<CampaignEvent> Calendar,IReadOnlyList<CampaignTeam> Teams,int EventIndex,string WeekendId,
-    IReadOnlyList<PreparationReadiness> Readiness,bool CanStart,bool FullCalendarAvailable=false,ChampionshipPoints? Points=null,ChampionshipTable? Standings=null,IReadOnlyList<CampaignEventContribution>? Results=null,CampaignNextPreparation? NextPreparation=null,AcquisitionPublicSnapshot? Acquisition=null,bool ConstructionRequired=false,IReadOnlyList<ConstructionReadiness>? ConstructionReadiness=null,DevelopmentPublicSnapshot? Development=null);
+    IReadOnlyList<PreparationReadiness> Readiness,bool CanStart,bool FullCalendarAvailable=false,ChampionshipPoints? Points=null,ChampionshipTable? Standings=null,IReadOnlyList<CampaignEventContribution>? Results=null,CampaignNextPreparation? NextPreparation=null,AcquisitionPublicSnapshot? Acquisition=null,bool ConstructionRequired=false,IReadOnlyList<ConstructionReadiness>? ConstructionReadiness=null,DevelopmentPublicSnapshot? Development=null,string? CampaignName=null,HostGate? Gate=null);
+/// <summary>The next host decision between sessions: start-round (Develop break open), start-qualifying, lights-out (grid held) or close-round (classification held). <see cref="WaitingOn"/> lists human teams still working; the host may proceed early only through the AI bailout.</summary>
+public record HostGate(string Kind,bool Ready,IReadOnlyList<string> WaitingOn,bool NextEvent=false);
+public record CampaignSummary(string CampaignId,string HostName,string Role,string Lifecycle,int EventNumber,string TrackName,string? CampaignName=null);
+public record CampaignDisplaySnapshot(string CampaignId,string CampaignName,long Revision,string Lifecycle,
+    IReadOnlyList<CampaignEvent> Calendar,IReadOnlyList<CampaignTeam> Teams,int EventIndex,string WeekendId,
+    IReadOnlyList<PreparationReadiness> Readiness,CampaignNextPreparation? NextPreparation,
+    IReadOnlyList<ConstructionReadiness>? ConstructionReadiness,DevelopmentPublicSnapshot? Development,
+    bool RostersReady,ChampionshipTable? Standings,string ContentVersion,IReadOnlyList<CampaignEventContribution> Results);
 public record CampaignJoined(CampaignSnapshot Campaign,JoinedLobby Weekend);
-public record CampaignStartInput(string CommandId);
+/// <param name="AiFinishes">Host bailout: AI completes preparation for every team that is not final-ready, then the gate proceeds.</param>
+public record CampaignStartInput(string CommandId,bool AiFinishes=false);
 public record CampaignReturnInput(bool NextEvent=false,string? DeviceId=null);
 public record CampaignAbsentInput(string TeamId,bool NextEvent=false);
 public record CampaignNextPreparation(string EventId,string SessionId,string TrackName,IReadOnlyList<PreparationReadiness> Readiness,bool CanStart,string MissingTeamPolicy="Unclaimed teams use the recorded automatic preparation policy; assigned teams must confirm Final-Ready.");
@@ -28,6 +38,7 @@ public record StoredCampaign(string Version,CampaignRecord Record);
 public interface ICampaignStore
 {
     IReadOnlyList<string> ListScheduled()=>[];
+    IReadOnlyList<string> FindByMember(string uid)=>throw new NotSupportedException();
     StoredCampaign? Read(string id);
     string Write(string id,string? expectedVersion,CampaignRecord record);
 }

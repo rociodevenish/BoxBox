@@ -12,4 +12,5 @@ public sealed record QualifyingRank(int Position,string EntryId,string DriverId,
 public sealed record QualifyingResult(string Session,int Attempt,string ModelVersion,string RandomnessVersion,string RulesVersion,
     IReadOnlyList<QualifyingRank> Ranking);
 
+public sealed record QualifyingOutlook(string Approach,int BestPosition,int LikelyPosition,int WorstPosition,int MistakePercent);
 public sealed record QualifyingConditions(string Version,double FromSeconds,double ToSeconds,CurrentWeather Observed);

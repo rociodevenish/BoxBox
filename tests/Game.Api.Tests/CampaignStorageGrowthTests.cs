@@ -54,7 +54,7 @@ public sealed class CampaignStorageGrowthTests(ITestOutputHelper output)
   weekends.ClaimTeam(first,host,new("team-01",device));
   await weekends.SetPlayerAssistance(first,host,joined.Weekend.Membership.PlayerId,new("Assisted",false));
   campaigns.Prepare(id,host);campaigns.PrepareAbsent(id,host,new("team-01"));campaigns.Start(id,host,new(Guid.NewGuid().ToString()));
-  for(var n=0;n<100&&weekends.CommittedCampaignResult(first) is null;n++){clock.Advance();await weekends.SweepWakeups();}
+  for(var n=0;n<100&&weekends.CommittedCampaignResult(first) is null;n++){await HostGateBailout.PassOpenGate(weekends,host,first);clock.Advance();await weekends.SweepWakeups();}
   Assert.NotNull(weekends.CommittedCampaignResult(first));campaigns.CommitResult(id,host,device);campaigns.PrepareNext(id,host);
   device=campaigns.Return(id,host,new(true,device)).Membership.DeviceId;
   var own=campaigns.DevelopmentTeam(id,host,device,"team-01");

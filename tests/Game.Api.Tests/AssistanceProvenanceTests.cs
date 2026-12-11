@@ -12,7 +12,7 @@ public sealed class AssistanceProvenanceTests
     [Fact]
     public async Task Human_help_history_keeps_the_concrete_phase_advice_and_its_policy_across_legacy_ai_restart()
     {
-        var clock=new DeadlineTests.ControlledClock();using var underlying=new FirestoreSessionStore("demo-f1game",Environment.GetEnvironmentVariable("FIRESTORE_EMULATOR_HOST")??"127.0.0.1:19100");var store=new CompatibleOldRecord(underlying);string id,device,token,advice;
+        var clock=new DecisionWindowTests.ControlledClock();using var underlying=new FirestoreSessionStore("demo-f1game",Environment.GetEnvironmentVariable("FIRESTORE_EMULATOR_HOST")??"127.0.0.1:19100");var store=new CompatibleOldRecord(underlying);string id,device,token,advice;
         await using(var first=Server(clock,store))
         {
             using var host=first.CreateClient();var setup=await AssistanceTests.Setup(host);(id,device)=(setup.Id,setup.Device);token=host.DefaultRequestHeaders.Authorization!.Parameter!;
@@ -42,7 +42,7 @@ public sealed class AssistanceProvenanceTests
     [Fact]
     public async Task Old_saved_advice_remains_readable_without_inventing_historical_policy_provenance()
     {
-        var clock=new DeadlineTests.ControlledClock();using var underlying=new FirestoreSessionStore("demo-f1game",Environment.GetEnvironmentVariable("FIRESTORE_EMULATOR_HOST")??"127.0.0.1:19100");var store=new CompatibleOldRecord(underlying);string id,device,token;
+        var clock=new DecisionWindowTests.ControlledClock();using var underlying=new FirestoreSessionStore("demo-f1game",Environment.GetEnvironmentVariable("FIRESTORE_EMULATOR_HOST")??"127.0.0.1:19100");var store=new CompatibleOldRecord(underlying);string id,device,token;
         await using(var first=Server(clock,store))
         {
             using var host=first.CreateClient();var setup=await AssistanceTests.Setup(host);(id,device)=(setup.Id,setup.Device);token=host.DefaultRequestHeaders.Authorization!.Parameter!;

@@ -1,7 +1,9 @@
 namespace Game.Application;
 public sealed partial class SessionCoordinator
 {
- private sealed record Player(string Id,string Name,string? Uid);
+ private sealed record Player(string Id,string Name,string? Uid,bool Guest=false);
+ private sealed record ReleasedClaim(string PlayerId,string Name,long Revision);
+ private const string ReleasedClaimPrefix="released-guest-claim:";
  private sealed record Device(string Id,string Uid);
  private sealed record Assignment(string PlayerId,string DeviceId,string Control,bool Approved,long Revision,string[]? AdditionalDevices=null);
  private sealed partial class Lobby(string id,string code,string host,CreateLobbyInput input)
@@ -22,7 +24,7 @@ public sealed partial class SessionCoordinator
  public JoinedLobby CreateLobby(AuthIdentity identity,CreateLobbyInput input)
  {
   if(identity.Guest) throw new SessionFault(SessionFailure.Forbidden,"Use a permanent account to host a household.");
-  if(input is null || input.Preset is not ("open-equal" or "restricted-equal" or "open-mixed" or "restricted-mixed") || input.Laps is not (6 or 10 or 20 or 40 or 50) || input.Seed is null || input.Mode is not ("Competitive" or "Family" or "Mixed") || input.DecisionSeconds is <15 or >900 || input.HandoffSeconds is <0 or >120) throw new SessionFault(SessionFailure.InvalidInput,"Choose a supported preset, distance and privacy mode.");
+  if(input is null || input.Preset is not ("open-equal" or "restricted-equal" or "open-mixed" or "restricted-mixed") || input.Laps is not (6 or 10 or 20 or 40 or 50) || input.Seed is null || input.Mode is not ("Competitive" or "Family" or "Mixed")) throw new SessionFault(SessionFailure.InvalidInput,"Choose a supported preset, distance and privacy mode.");
   var name=Name(input.Name);lock(gate){
    string code;do{code=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4));}while(lobbies.Values.Any(l=>l.Code==code));
    var lobby=new Lobby(Guid.NewGuid().ToString("N"),code,identity.Uid,input);
@@ -37,14 +39,14 @@ public sealed partial class SessionCoordinator
    var code=input?.Code?.Trim().ToUpperInvariant();if(code is not null)foreach(var savedId in persistence.FindByJoinCode(code))EnsureRecovered(savedId);
    var lobby=lobbies.Values.SingleOrDefault(l=>l.Code==code) ?? throw new SessionFault(SessionFailure.Unavailable,"Lobby unavailable. Check the join code.");
    var player=lobby.Players.SingleOrDefault(p=>p.Uid==identity.Uid);
-   if(player is null){if(lobby.Lifecycle!="lobby")throw new SessionFault(SessionFailure.Conflict,"The participant set is frozen after start.");player=new(Guid.NewGuid().ToString("N"),name,identity.Uid);lobby.Players.Add(player);lobby.Revision++;}
+   if(player is null){if(lobby.Lifecycle!="lobby")throw new SessionFault(SessionFailure.Conflict,"The participant set is frozen after start.");player=new(Guid.NewGuid().ToString("N"),name,identity.Uid,identity.Guest);lobby.Players.Add(player);lobby.Revision++;}
    var device=lobby.Devices.SingleOrDefault(d=>d.Id==input?.DeviceId&&d.Uid==identity.Uid);
    if(device is null){device=new(Guid.NewGuid().ToString("N"),identity.Uid);lobby.Devices.Add(device);lobby.Revision++;}
    Persist(lobby.Id);return new(ProjectLobby(lobby),new(player.Id,device.Id,lobby.Host==identity.Uid));
   }
  }
  public LobbySnapshot LobbyPublic(string id){lock(gate)return ProjectLobby(RequireLobby(id));}
- public LobbyMember LobbyMembership(string id,AuthIdentity identity,string deviceId){lock(gate){var lobby=RequireLobby(id);var player=lobby.Players.SingleOrDefault(p=>p.Uid==identity.Uid);var device=lobby.Devices.SingleOrDefault(d=>d.Id==deviceId&&d.Uid==identity.Uid);if(player is null||device is null)throw new SessionFault(SessionFailure.Forbidden,"Join this lobby on this authenticated device first.");return new(player.Id,device.Id,lobby.Host==identity.Uid);}}
+ public LobbyMember LobbyMembership(string id,AuthIdentity identity,string deviceId){lock(gate){var lobby=RequireLobby(id);var player=lobby.Players.SingleOrDefault(p=>p.Uid==identity.Uid);var device=lobby.Devices.SingleOrDefault(d=>d.Id==deviceId&&d.Uid==identity.Uid);if(player is null||device is null)throw new SessionFault(SessionFailure.Forbidden,"Join this lobby on this authenticated device first.");if(player.Guest!=identity.Guest){lobby.Players[lobby.Players.IndexOf(player)]=player with{Guest=identity.Guest};lobby.Revision++;Persist(id);}return new(player.Id,device.Id,lobby.Host==identity.Uid);}}
  public LobbySnapshot ClaimTeam(string id,AuthIdentity identity,ClaimTeamInput input)
  {
   lock(gate){var lobby=RequireLobby(id);var member=LobbyMembership(id,identity,input?.DeviceId??"");RequireLobbyOpen(lobby);
@@ -52,6 +54,22 @@ public sealed partial class SessionCoordinator
    if(lobby.Assignments.TryGetValue(input.TeamId,out var previous)){if(previous.PlayerId==member.PlayerId)return ProjectLobby(lobby);throw new SessionFault(SessionFailure.Conflict,"Another player already claimed this team.");}
    if(lobby.Assignments.Values.Any(a=>a.PlayerId==member.PlayerId))throw new SessionFault(SessionFailure.Conflict,"Each participant can claim one team. Ask the host to correct an assignment.");
    lobby.Revision++;lobby.Assignments.Add(input.TeamId,new(member.PlayerId,member.DeviceId,lobby.Input.Mode=="Family"?"Open":"Private",member.IsHost,lobby.Revision));Persist(lobby.Id);return ProjectLobby(lobby);
+  }
+ }
+ public LobbySnapshot ReleaseConstructorClaim(string id,AuthIdentity identity,ReleaseClaimInput input)
+ {
+  lock(gate){var lobby=RequireLobby(id);RequireLobbyOpen(lobby);var member=LobbyMembership(id,identity,input?.DeviceId??"");
+   if(input is null||!ConstructorCatalogue.Any(team=>team.TeamId==input.TeamId))throw new SessionFault(SessionFailure.InvalidInput,"Choose a constructor.");
+   var key=ReleasedClaimPrefix+input.TeamId;
+   if(!lobby.Assignments.TryGetValue(input.TeamId,out var assignment)){
+    if(lobby.ModuleState.TryGetValue(key,out var json)&&System.Text.Json.JsonSerializer.Deserialize<ReleasedClaim>(json,BrowserReplay.JsonOptions) is {} prior&&prior.PlayerId==member.PlayerId&&prior.Revision==input.AssignmentRevision)return ProjectLobby(lobby);
+    throw new SessionFault(SessionFailure.Conflict,"The constructor claim has changed. Refresh before retrying.");
+   }
+   if(assignment.PlayerId!=member.PlayerId)throw new SessionFault(SessionFailure.Forbidden,"This constructor is claimed by another player.");
+   if(assignment.Revision!=input.AssignmentRevision)throw new SessionFault(SessionFailure.Conflict,"The constructor claim has changed. Refresh before retrying.");
+   var player=lobby.Players.Single(p=>p.Id==member.PlayerId);
+   lobby.ModuleState[key]=System.Text.Json.JsonSerializer.Serialize(new ReleasedClaim(player.Id,player.Name,assignment.Revision),BrowserReplay.JsonOptions);
+   lobby.Assignments.Remove(input.TeamId);lobby.Revision++;Persist(id);return ProjectLobby(lobby);
   }
  }
  private static void RequireLobbyOpen(Lobby lobby){if(lobby.Lifecycle!="lobby")throw new SessionFault(SessionFailure.Conflict,"Assignments are frozen after the race starts.");}
@@ -68,8 +86,10 @@ public sealed partial class SessionCoordinator
  {
   lock(gate){var lobby=RequireLobby(id);RequireHost(lobby,identity);RequireLobbyOpen(lobby);
    if(input is null||!ConstructorCatalogue.Any(t=>t.TeamId==input.TeamId)||input.Control is not ("Private" or "SharedTablet" or "Open")||lobby.Input.Mode=="Competitive"&&input.Control=="Open")throw new SessionFault(SessionFailure.InvalidInput,"Choose a team and a control arrangement compatible with this privacy mode.");
+   if(lobby.Assignments.TryGetValue(input.TeamId,out var held)&&held.PlayerId!=input.PlayerId&&lobby.Players.Single(p=>p.Id==held.PlayerId).Guest)throw new SessionFault(SessionFailure.Conflict,"The guest must relinquish this constructor before another player can claim it.");
    if(input.PlayerId is null){lobby.Assignments.Remove(input.TeamId);lobby.Revision++;Persist(lobby.Id);return ProjectLobby(lobby);}
    var player=lobby.Players.SingleOrDefault(p=>p.Id==input.PlayerId)??throw new SessionFault(SessionFailure.InvalidInput,"Choose a participant from this household.");
+   if(player.Guest&&lobby.Assignments.Any(pair=>pair.Key!=input.TeamId&&pair.Value.PlayerId==player.Id))throw new SessionFault(SessionFailure.Conflict,"The guest must relinquish their current constructor before switching teams.");
    var device=input.DeviceId is null?lobby.Devices.FirstOrDefault(d=>d.Uid==player.Uid):lobby.Devices.SingleOrDefault(d=>d.Id==input.DeviceId);
    device=device??throw new SessionFault(SessionFailure.InvalidInput,"Choose a joined device.");
    if(device.Uid!=player.Uid && !(device.Uid==lobby.Host&&(player.Uid is null||input.Control=="SharedTablet"||input.Control=="Open")))throw new SessionFault(SessionFailure.Forbidden,"The selected device does not serve this participant.");
@@ -97,7 +117,12 @@ public sealed partial class SessionCoordinator
  private Lobby RequireLobby(string id){EnsureRecovered(id);return lobbies.GetValueOrDefault(id)??throw new SessionFault(SessionFailure.Unavailable,"Lobby unavailable.");}
  private static void RequireHost(Lobby lobby,AuthIdentity identity){if(lobby.Host!=identity.Uid)throw new SessionFault(SessionFailure.Forbidden,"Only this lobby's host can change assignments or start.");}
  private static string Name(string? value)=>!string.IsNullOrWhiteSpace(value)&&value.Trim().Length<=40?value.Trim():throw new SessionFault(SessionFailure.InvalidInput,"Use a player name from 1 to 40 characters.");
+ private static string? CampaignIdFor(Lobby lobby)
+ {
+  var separator=lobby.Id.IndexOf("-event-",StringComparison.Ordinal);
+  return lobby.CampaignPresets is not null&&separator==32&&lobby.Id[..separator].All(char.IsAsciiHexDigit)?lobby.Id[..separator]:null;
+ }
  private static LobbySnapshot ProjectLobby(Lobby lobby)=>new(lobby.Id,lobby.Code,"/shared/join?code="+lobby.Code,lobby.Revision,lobby.Lifecycle,lobby.Input.Mode,
   Array.AsReadOnly(lobby.Players.Select(p=>new LobbyPlayer(p.Id,p.Name,p.Uid is null,AssistanceSettings(lobby,p.Id))).ToArray()),
-  Array.AsReadOnly(ConstructorCatalogue.Select(t=>{var a=lobby.Assignments.GetValueOrDefault(t.TeamId);return new LobbyTeam(t.TeamId,t.Id,t.Name,a?.PlayerId,a?.Control??(lobby.Input.Mode=="Family"?"Open":"Private"),a?.Approved??false,a?.Revision??0);}).ToArray()),Array.AsReadOnly(lobby.RequiredTeams),Array.AsReadOnly(lobby.ScriptedTeams),lobby.Race is null?null:"/race/display/"+lobby.Id,lobby.Race?.Paused??(lobby.ModuleState.ContainsKey(QualifyingModule)&&ReadQualifying(lobby).Paused),lobby.Race?.TimingPolicy??(lobby.ModuleState.ContainsKey(QualifyingModule)?ReadQualifying(lobby).TimingPolicy:BuildTimingPolicy(lobby,lobby.Assignments.Keys.ToArray())));
+  Array.AsReadOnly(ConstructorCatalogue.Select(t=>{var a=lobby.Assignments.GetValueOrDefault(t.TeamId);var player=a is null?null:lobby.Players.Single(p=>p.Id==a.PlayerId);var last=lobby.ModuleState.TryGetValue(ReleasedClaimPrefix+t.TeamId,out var json)?System.Text.Json.JsonSerializer.Deserialize<ReleasedClaim>(json,BrowserReplay.JsonOptions)?.Name:null;return new LobbyTeam(t.TeamId,t.Id,t.Name,a?.PlayerId,a?.Control??(lobby.Input.Mode=="Family"?"Open":"Private"),a?.Approved??false,a?.Revision??0,player?.Name,player?.Guest??false,a is null?last:null);}).ToArray()),Array.AsReadOnly(lobby.RequiredTeams),Array.AsReadOnly(lobby.ScriptedTeams),lobby.Race is null?null:"/race/display/"+lobby.Id,lobby.Race?.Paused??(lobby.ModuleState.ContainsKey(QualifyingModule)&&ReadQualifying(lobby).Paused),CampaignIdFor(lobby));
 }

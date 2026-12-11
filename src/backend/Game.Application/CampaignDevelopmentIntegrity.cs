@@ -38,7 +38,7 @@ public static class CampaignDevelopmentIntegrity
    }
    foreach(var decision in opportunity.Decisions)
    {
-    if(!opportunity.Drafts.TryGetValue(decision.TeamId,out var draft)||decision.IntendedEventId!=opportunity.TargetEventId||decision.ProjectId!=opportunity.Id+"/"+decision.TeamId||decision.ActionKind!=draft.ActionKind||decision.Quote!=draft.Quote||decision.PackageQuote?.Id!=draft.PackageQuote?.Id||!Guid.TryParse(decision.CommandId,out var key)||key==Guid.Empty||decision.Source is not("manual-confirmation" or "host-absent-save" or "unclaimed-save" or "unclaimed-ai"))throw new ArgumentException("Invalid project receipt.");
+    if(!opportunity.Drafts.TryGetValue(decision.TeamId,out var draft)||decision.IntendedEventId!=opportunity.TargetEventId||decision.ProjectId!=opportunity.Id+"/"+decision.TeamId||decision.ActionKind!=draft.ActionKind||decision.Quote!=draft.Quote||decision.PackageQuote?.Id!=draft.PackageQuote?.Id||!Guid.TryParse(decision.CommandId,out var key)||key==Guid.Empty||decision.Source is not("manual-confirmation" or "host-absent-save" or "unclaimed-save" or "unclaimed-ai" or "host-absent-ai"))throw new ArgumentException("Invalid project receipt.");
     var own=debits.Where(e=>e.CommandId==decision.CommandId).ToArray();
     if(decision.Quote is {} quote)
     {if(own.Length!=1||own[0]!=new CreditEntry(decision.CommandId,decision.TeamId,-quote.Cost,"permanent-development",decision.ProjectId,PermanentDevelopment.Version,decision.IntendedEventId))throw new ArgumentException("Project and exact debit must agree.");}
@@ -55,7 +55,7 @@ public static class CampaignDevelopmentIntegrity
   foreach(var choice in choices)
   {
    var opportunity=development.Opportunities.Single(o=>o.Id==choice.OpportunityId);
-   if(choice.Source is not("assisted" or "unclaimed-ai")||choice.Revision<1||choice.Revision>=opportunity.Revision||!record.Teams.Any(t=>t.TeamId==choice.TeamId)||JsonSerializer.Serialize(DevelopmentDecisionPolicy.Evaluate(choice.Observation))!=JsonSerializer.Serialize(choice.Recommendation))throw new ArgumentException("Invalid saved development recommendation.");
+   if(choice.Source is not("assisted" or "unclaimed-ai" or "host-absent-ai")||choice.Revision<1||choice.Revision>=opportunity.Revision||!record.Teams.Any(t=>t.TeamId==choice.TeamId)||JsonSerializer.Serialize(DevelopmentDecisionPolicy.Evaluate(choice.Observation))!=JsonSerializer.Serialize(choice.Recommendation))throw new ArgumentException("Invalid saved development recommendation.");
    var targetIndex=Array.FindIndex(record.Calendar,e=>e.EventId==opportunity.TargetEventId);
    var balanceBefore=CampaignEconomy.Ledger(record).Where(e=>e.TeamId==choice.TeamId&&(e.Reason is not("event-income" or "permanent-development" or "race-package-development")||Array.FindIndex(record.Calendar,c=>c.EventId==e.EventId)<targetIndex)).Sum(e=>e.Credits);
    if(choice.Observation.Balance!=balanceBefore||choice.Observation.RemainingOpportunities!=record.Calendar.Length-targetIndex-1)throw new ArgumentException("Policy observation must use the legitimate balance and calendar.");
@@ -75,18 +75,18 @@ public static class CampaignDevelopmentIntegrity
    var rushed=edit.TryGetProperty("Rush",out var rushInput)&&rushInput.GetBoolean();
    if(packageSource!=choice.Recommendation.Package||refinement!=choice.Recommendation.Refinement||rushed!=choice.Recommendation.Rush)throw new ArgumentException("Recommendation and frozen package/refinement/Rush draft must agree.");
    if(choice.Source=="assisted"&&choice.CommitCommandId is not null)throw new ArgumentException("Advice alone cannot commit spending.");
-   if(choice.Source=="unclaimed-ai")
+   if(choice.Source is "unclaimed-ai" or "host-absent-ai")
    {
     var accepted=opportunity.Decisions.Single(d=>d.CommandId==choice.CommitCommandId);
-    if(accepted.Source!="unclaimed-ai"||accepted.TeamId!=choice.TeamId||accepted.ActionKind!=choice.Recommendation.ActionKind||(accepted.Quote?.Id??accepted.PackageQuote?.Id)!=choice.Recommendation.QuoteId||(accepted.Quote?.Cost??accepted.PackageQuote?.Cost)!= (choice.Recommendation.ActionKind=="Save"?null:choice.Recommendation.Cost))throw new ArgumentException("Automatic choice and exact commitment must agree.");
+    if(accepted.Source!=choice.Source||accepted.TeamId!=choice.TeamId||accepted.ActionKind!=choice.Recommendation.ActionKind||(accepted.Quote?.Id??accepted.PackageQuote?.Id)!=choice.Recommendation.QuoteId||(accepted.Quote?.Cost??accepted.PackageQuote?.Cost)!= (choice.Recommendation.ActionKind=="Save"?null:choice.Recommendation.Cost))throw new ArgumentException("Automatic choice and exact commitment must agree.");
    }
   }
-  foreach(var decision in decisions.Where(d=>d.Source=="unclaimed-ai"))if(!choices.Any(c=>c.Source=="unclaimed-ai"&&c.CommitCommandId==decision.CommandId))throw new ArgumentException("Missing automatic policy evidence.");
+  foreach(var decision in decisions.Where(d=>d.Source is "unclaimed-ai" or "host-absent-ai"))if(!choices.Any(c=>c.Source==decision.Source&&c.CommitCommandId==decision.CommandId))throw new ArgumentException("Missing automatic policy evidence.");
   var automatic=record.DevelopmentAutomaticCommands??[];
   if(automatic.Select(c=>c.CommandId).Distinct().Count()!=automatic.Length)throw new ArgumentException("Duplicate automatic command.");
   foreach(var receipt in automatic)
   {
-   if(!Guid.TryParse(receipt.CommandId,out var command)||command==Guid.Empty||receipt.Revision<1||!development.Opportunities.Any(o=>o.Id==receipt.OpportunityId)||receipt.TeamIds.Distinct().Count()!=receipt.TeamIds.Length||receipt.TeamIds.Any(team=>!choices.Any(c=>c.OpportunityId==receipt.OpportunityId&&c.TeamId==team&&c.Source=="unclaimed-ai")))throw new ArgumentException("Invalid automatic development receipt.");
+   if(!Guid.TryParse(receipt.CommandId,out var command)||command==Guid.Empty||receipt.Revision<1||!development.Opportunities.Any(o=>o.Id==receipt.OpportunityId)||receipt.TeamIds.Distinct().Count()!=receipt.TeamIds.Length||receipt.TeamIds.Any(team=>!choices.Any(c=>c.OpportunityId==receipt.OpportunityId&&c.TeamId==team&&c.Source is "unclaimed-ai" or "host-absent-ai")))throw new ArgumentException("Invalid automatic development receipt.");
   }
   var replay=new DevelopmentState(development.Version,development.Opportunities.Select(o=>o with{Closed=false}).ToImmutableArray(),development.EntropyKey);
   foreach(var opportunity in development.Opportunities.Where(o=>o.Closed))replay=PermanentDevelopment.Close(replay,opportunity.Id,record.Calendar.Select(e=>e.EventId).ToArray());

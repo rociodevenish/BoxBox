@@ -53,7 +53,7 @@ public sealed class CampaignResultsTests
    // qualifying, starting tyres, opening and race operations; no supplied result.
    for(var iteration=0;iteration<80;iteration++)
    {
-    clock.Advance();await sessions.SweepWakeups();
+    clock.Advance();await HostGateBailout.PassOpenGate(client,weekend);await sessions.SweepWakeups();
     var state=await client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{weekend}");
     if(sessions.CommittedCampaignResult(weekend) is not null)break;
     if(iteration==79)throw new Exception("Weekend never completed: "+state);

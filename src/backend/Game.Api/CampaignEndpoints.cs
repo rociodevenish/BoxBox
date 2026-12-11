@@ -1,11 +1,14 @@
 using Game.Application;
 using Game.Domain;
+using Microsoft.AspNetCore.SignalR;
 namespace Game.Api;
 
 public static class CampaignEndpoints
 {
     public static void MapCampaignEndpoints(this WebApplication app)
     {
+        app.MapGet("/api/campaigns",async(HttpContext context,FirebaseIdentity auth,CampaignCoordinator campaigns)=>{context.Response.Headers.CacheControl="private, no-store";return campaigns.Discover(await auth.Verify(LobbyEndpoints.Token(context.Request)));});
+        app.MapGet("/api/campaigns/{id}/display",(string id,CampaignCoordinator campaigns)=>campaigns.Display(id));
         app.MapPost("/api/campaigns/{id}/development/close",async(string id,CloseDevelopmentInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.CloseDevelopment(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
         app.MapPost("/api/campaigns/{id}/development/automatic",async(string id,DevelopmentAutomaticInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.DevelopUnclaimed(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
         app.MapPost("/api/campaigns/{id}/development/teams/{teamId}/recommend",async(string id,string teamId,string deviceId,DevelopmentRecommendationInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.RecommendDevelopment(id,await auth.Verify(LobbyEndpoints.Token(request)),deviceId,teamId,input));
@@ -24,12 +27,14 @@ public static class CampaignEndpoints
         app.MapPost("/api/campaigns/{id}/acquisition/teams/{teamId}/scout",async(string id,string teamId,string deviceId,PersonnelScout input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.ScoutPersonnel(id,await auth.Verify(LobbyEndpoints.Token(request)),deviceId,teamId,input));
         app.MapPost("/api/campaigns/{id}/absent/prepare",async(string id,CampaignAbsentInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.PrepareAbsent(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
         app.MapPost("/api/campaigns/{id}/next/prepare",async(string id,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.PrepareNext(id,await auth.Verify(LobbyEndpoints.Token(request))));
-        app.MapPost("/api/campaigns/{id}/next/start",async(string id,CampaignStartInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.StartNext(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
-        app.MapPost("/api/campaigns/{id}/return",async(string id,CampaignReturnInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.Return(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
+        app.MapPost("/api/campaigns/{id}/next/round",async(string id,CampaignStartInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>{var round=campaigns.StartRound(id,await auth.Verify(LobbyEndpoints.Token(request)),input);await LobbyEndpoints.Notify(hub,sessions.LobbyPublic(round.NextPreparation!.SessionId),app.Logger);return round;});
+        app.MapPost("/api/campaigns/{id}/next/start",async(string id,CampaignStartInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>{var started=campaigns.StartNext(id,await auth.Verify(LobbyEndpoints.Token(request)),input);await LobbyEndpoints.Notify(hub,sessions.LobbyPublic(started.WeekendId),app.Logger);return started;});
+        app.MapPost("/api/campaigns/{id}/return",async(string id,CampaignReturnInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns,IHubContext<RaceHub> hub,HouseholdSubscriptions subscriptions)=>{var joined=campaigns.Return(id,await auth.Verify(LobbyEndpoints.Token(request)),input);await subscriptions.CloseObsolete(hub.Groups,joined.Lobby);await LobbyEndpoints.Notify(hub,joined.Lobby,app.Logger);return joined;});
         app.MapPost("/api/campaigns",async(CreateCampaignInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.Create(await auth.Verify(LobbyEndpoints.Token(request)),input));
         app.MapGet("/api/campaigns/{id}",async(string id,string deviceId,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.Snapshot(id,await auth.Verify(LobbyEndpoints.Token(request)),deviceId));
         app.MapPost("/api/campaigns/{id}/commit-result",async(string id,string deviceId,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.CommitResult(id,await auth.Verify(LobbyEndpoints.Token(request)),deviceId));
         app.MapPost("/api/campaigns/{id}/prepare",async(string id,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.Prepare(id,await auth.Verify(LobbyEndpoints.Token(request))));
-        app.MapPost("/api/campaigns/{id}/start",async(string id,CampaignStartInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns)=>campaigns.Start(id,await auth.Verify(LobbyEndpoints.Token(request)),input));
+        // Other devices learn a weekend start only from the lobby group, and only once the campaign record says so.
+        app.MapPost("/api/campaigns/{id}/start",async(string id,CampaignStartInput input,HttpRequest request,FirebaseIdentity auth,CampaignCoordinator campaigns,SessionCoordinator sessions,IHubContext<RaceHub> hub)=>{var started=campaigns.Start(id,await auth.Verify(LobbyEndpoints.Token(request)),input);await LobbyEndpoints.Notify(hub,sessions.LobbyPublic(started.WeekendId),app.Logger);return started;});
     }
 }

@@ -62,7 +62,7 @@ public sealed class SessionStorageGrowthTests(ITestOutputHelper output)
   sessions.StartQualifying(id,host,new(Command(),sessions.PreparationPublic(id).Revision));
   var expected=JsonSerializer.Serialize(sessions.FrozenPreparation(id,host),BrowserReplay.JsonOptions);
   for(var step=0;step<100;step++){
-   if(sessions.HasQualifying(id)){var q=sessions.QualifyingPublic(id);if(q.Lifecycle=="session-result"&&q.Session!="Q3")await sessions.ContinueQualifying(id,host,new(Command(),int.Parse(q.Session[1..]),q.WindowRevision));else{clock.Advance();await sessions.SweepWakeups();}}
+   if(sessions.HasQualifying(id)){var q=sessions.QualifyingPublic(id);if(q.Lifecycle=="session-result"&&q.Session!="Q3")await sessions.ContinueQualifying(id,host,new(Command(),int.Parse(q.Session[1..]),q.WindowRevision));else{await HostGateBailout.PassOpenGate(sessions,host,id);clock.Advance();await sessions.SweepWakeups();}}
    else {var r=sessions.Public(id);if(r.Lifecycle=="finished")break;if(r.Lifecycle=="phase-result")await sessions.ContinueHousehold(id,host,new(Command(),r.Phase,r.WindowRevision));else{clock.Advance();await sessions.SweepWakeups();}}
   }
   var saved=memory.Read(id)!;using var envelope=JsonDocument.Parse(saved.Payload);var rawBytes=envelope.RootElement.TryGetProperty("uncompressedBytes",out var declared)?declared.GetInt32():Encoding.UTF8.GetByteCount(saved.Payload);output.WriteLine("Late library recovery payload {0} bytes",rawBytes);Assert.True(rawBytes>4_000_000,$"Fixture must exceed raw bound; observed {rawBytes}");

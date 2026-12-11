@@ -20,6 +20,8 @@ npm start
 
 Wait for `All emulators ready`. The demo project is `demo-f1game`; Auth uses 127.0.0.1:19099, hub 19400 and logging 19450. The UI is disabled. This setup needs no Firebase cloud login or Java.
 
+The `npm start` command preserves emulator accounts in ignored `.tools/local-auth` through import and export on graceful shutdown. Stop it gracefully before restarting the stack. For a separately launched Firebase CLI, use `--import <local-auth-directory> --export-on-exit <local-auth-directory>` too. Recreating an account with the same email after discarding emulator state creates a different identity and does not restore ownership of an old campaign.
+
 In another terminal at repository root:
 
 ```powershell
@@ -28,6 +30,10 @@ $env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:19099'
 $env:Firebase__ProjectId = 'demo-f1game'
 dotnet run --project src/backend/Game.Api --urls http://127.0.0.1:4510
 ```
+
+Development now saves campaigns, memberships and constructor claims on disk under the repository's ignored `.tools/local-state` directory. `Persistence__LocalPath` selects another local directory. `Persistence__Mode=memory` explicitly opts into disposable state for tests. Configured Firestore persistence still takes precedence, and production continues to require Firestore. Do not delete or replace the local save directory when restarting the API. Progress already held only in an older running memory-only instance is not automatically migrated by this change; preserve that instance until its data has been recovered or deliberately abandoned.
+
+Campaign lobbies show live connected players and invitations. Constructor selection belongs on the campaign screen; account-owned constructors remain reserved offline. Guest claims also remain protected through a disconnect until the claimant explicitly relinquishes them while assignments are open. A released guest-used constructor shows “Last used by” without retaining control authority. The host runs the weekend from Race Control on the Pit Wall: approvals, invitations and each Host Gate with its AI Bailout. Campaign links to the preparation, qualifying, race and shared host management pages redirect to the Pit Wall; race display and preparation links for the shared screen redirect to its TV view at `/campaigns/{id}/tv`. Starting preparation closes claim/relinquishment operations under the existing lifecycle rules.
 
 In a third terminal:
 
@@ -91,7 +97,7 @@ The host returns to the Household lobby to Pause play, Resume play or Revoke con
 
 Refresh retrieves current membership, assignment, readiness and lifecycle revisions. Accepted locks remain final. Firebase retains browser authentication; the app retains the server device ID keyed by account/session and display name. Use distinct browser profiles for separate identities; named shared participants remain distinct player identities on one authorised tablet. Current permissions are checked on every command/private subscription. Public payloads exclude auth UIDs, email, private grants, seed and hidden simulation diagnostics. Open views expose only designated teams' legitimate observations.
 
-Recovery is in-process only: a server restart loses lobbies and races. An absent required player leaves play waiting. There are no decision deadlines, fallback choices, AI takeover, assistance or durable recovery. Production hosting/account management is outside this implementation. Local emulator token acceptance is restricted to Development with a demo project.
+Decision windows have no clock. An absent required player leaves the window open until that team locks, or until the host presses **AI finishes the rest** in Host controls (race) or on the qualifying display (qualifying and starting tyres). AI then chooses only for teams that have not locked, and the race display names those teams. Recovery is in-process only: a server restart loses lobbies and races. Production hosting/account management is outside this implementation. Local emulator token acceptance is restricted to Development with a demo project.
 
 ## Household playtest still pending
 

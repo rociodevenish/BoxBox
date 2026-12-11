@@ -35,7 +35,7 @@ public sealed class RushCommitmentTests
   var uri=$"/api/lobbies/{first}/preparation/teams/team-01?deviceId={device}";
   foreach(var operation in new[]{"practice","confirm"}){var own=(await client.GetFromJsonAsync<PreparationTeamSnapshot>(uri))!;(await client.PostAsJsonAsync(uri.Replace("?","/"+operation+"?"),new PracticeCommand(Guid.NewGuid().ToString(),own.Revision,own.AssignmentRevision))).EnsureSuccessStatusCode();}
   (await client.PostAsJsonAsync($"/api/campaigns/{id}/start",new CampaignStartInput(Guid.NewGuid().ToString()))).EnsureSuccessStatusCode();
-  var sessions=server.Services.GetRequiredService<SessionCoordinator>();for(var n=0;n<80&&sessions.CommittedCampaignResult(first) is null;n++){clock.Advance();await sessions.SweepWakeups();}
+  var sessions=server.Services.GetRequiredService<SessionCoordinator>();for(var n=0;n<80&&sessions.CommittedCampaignResult(first) is null;n++){clock.Advance();await HostGateBailout.PassOpenGate(client,first);await sessions.SweepWakeups();}
   (await client.PostAsJsonAsync($"/api/campaigns/{id}/commit-result?deviceId={device}",new{})).EnsureSuccessStatusCode();
   var next=await client.PostAsJsonAsync($"/api/campaigns/{id}/next/prepare",new{});next.EnsureSuccessStatusCode();var state=(await next.Content.ReadFromJsonAsync<CampaignSnapshot>())!;
   Assert.NotNull(state.Development);Assert.False(state.NextPreparation!.CanStart);
@@ -89,7 +89,7 @@ public sealed class RushCommitmentTests
    Assert.Equal(frozen,await late.GetStringAsync(endpoint));
    Assert.Equal(qualifying,await late.GetStringAsync($"/api/lobbies/{second}/qualifying"));
    var resumed=lateHost.Services.GetRequiredService<SessionCoordinator>();
-   for(var n=0;n<80&&resumed.CommittedCampaignResult(second) is null;n++){clock.Advance();await resumed.SweepWakeups();}
+   for(var n=0;n<80&&resumed.CommittedCampaignResult(second) is null;n++){clock.Advance();await HostGateBailout.PassOpenGate(late,second);await resumed.SweepWakeups();}
    for(var retryCount=0;retryCount<2;retryCount++)(await late.PostAsJsonAsync($"/api/campaigns/{id}/commit-result?deviceId={device}",new{})).EnsureSuccessStatusCode();
    (await late.PostAsJsonAsync($"/api/campaigns/{id}/development/close",close)).EnsureSuccessStatusCode();
    var final=(await late.GetFromJsonAsync<CampaignSnapshot>($"/api/campaigns/{id}?deviceId={device}"))!;

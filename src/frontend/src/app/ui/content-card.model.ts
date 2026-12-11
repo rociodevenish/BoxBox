@@ -9,15 +9,17 @@ export interface ContentCardViewModel {id:string;name:string;role:string;context
 export function readableScope(scope?:string){return scope?.startsWith('Implemented capabilities are phase/condition dependent:')?'Starts: standing starts. Wet skill: wet running. Feedback: practice information. Adaptability: preference fit.':scope;}
 export const attributeLabel=(key:string)=>({racePace:'Race Pace',oneLapPace:'One-Lap Pace',wetWeatherSkill:'Wet Weather Skill',tyreWear:'Tyre Preservation',tyreTemperature:'Tyre Temperature Management',highSpeedAero:'High-Speed Aero',lowSpeedAero:'Low-Speed Aero',topSpeed:'Top Speed',accelerationDeployment:'Acceleration / Energy Deployment',mechanicalGrip:'Mechanical Grip',lowSpeedCornering:'Low-Speed Cornering',highSpeedCornering:'High-Speed Cornering',tyreDegradation:'Tyre Degradation Demand',tyreThermalDemand:'Tyre Thermal Demand'}[key]??key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,s=>s.toUpperCase()));
 export function imageUrl(image?:CardImage|null):string|null{return image&&/^\/(?:content\/[a-f0-9]{64}\.webp|(?:portraits|tracks)\/[a-z0-9][a-z0-9-]*\.(?:webp|png))$/.test(image.url)?image.url:null;}
+/** A stored image when present, else the bundled portrait for the driver's slug. */
+export function portraitUrl(image:CardImage|null|undefined,slug:string|null|undefined):string|null{if(image)return imageUrl(image);const legacy=slug?portraits.portraits.find(p=>p.driverId===slug):undefined;return legacy?'/'+legacy.runtimeUrl.replace(/^\//,''):null;}
 export function legacyCircuitImage(id:string):CardImage|null {
  const track=tracks.tracks.find(track=>track.id===id);
  return track?{assetId:'legacy-'+id,entityId:id,url:track.url,objectPosition:'center center',width:960,height:640}:null;
 }
+export function circuitCountry(id:string):string{return tracks.tracks.find(track=>track.id===id)?.countryName??'';}
 export function frozenDriverCard(driver:FrozenDriver,ownership:DriverCardViewModel['ownership']=null):DriverCardViewModel {
  const names=driver.name.trim().split(/\s+/),display=driver.presentation;
  const group=(name:string):DisplayRating=>{const value=display?.simpleGroups[name];return value===1||value===2||value===3||value===4||value===5?value:null;};
- const legacy=!display?portraits.portraits.find(p=>p.driverId===driver.slug):undefined;
- const url=display?imageUrl(display.image):legacy?'/'+legacy.runtimeUrl.replace(/^\//,''):null;
+ const url=display?imageUrl(display.image):portraitUrl(null,driver.slug);
  return {id:driver.id,firstName:names.slice(0,-1).join(' '),surname:names.at(-1)??driver.name,
   portrait:url?{url,position:display?.image?.objectPosition}:null,ownership,
   attributes:{Pace:group('Pace'),Racecraft:group('Racecraft'),Tyres:group('Tyres'),Consistency:group('Consistency'),Technical:group('Technical')},

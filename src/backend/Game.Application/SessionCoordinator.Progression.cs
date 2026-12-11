@@ -17,14 +17,13 @@ public sealed partial class SessionCoordinator
     private static ScheduledWakeup NewWakeup(Session session,string kind,DateTimeOffset due)=>new(session.Id,Guid.NewGuid().ToString("N"),kind,session.Phase,session.WindowRevision,due);
     partial void WindowOpened(Session session)
     {
-        if(session.DecisionDeadlineUtc is not {} deadline)return;
-        SaveProgress(session,Progress(session) with{Wakeup=NewWakeup(session,"decision",deadline),PresentationDeadline=null,PresentationRemaining=null});
+        SaveProgress(session,Progress(session) with{Wakeup=null,PresentationDeadline=null,PresentationRemaining=null});
     }
     partial void PhaseCommitted(Session session)
     {
         if(!lobbies.ContainsKey(session.Id))return;
         session.DeferNextWindow=true;
-        var deadline=clock.GetUtcNow().AddSeconds(PresentationSeconds);
+        var deadline=PlaybackEnd(session).AddSeconds(PresentationSeconds);
         SaveProgress(session,Progress(session) with{
             Wakeup=session.Paused||session.Lifecycle!="phase-result"?null:NewWakeup(session,"presentation",deadline),
             PresentationDeadline=session.Paused||session.Lifecycle!="phase-result"?null:deadline,
@@ -79,24 +78,17 @@ public sealed partial class SessionCoordinator
         await mutations.WaitAsync();
         try
         {
-            Session session;PublicSnapshot display;TeamSnapshot own;bool decision;bool recovered;
+            Session session;PublicSnapshot display;TeamSnapshot own;
             lock(gate)
             {
                 session=Require(input.SessionId,true);var wakeup=Progress(session).Wakeup;
                 if(session.Paused||wakeup is null||wakeup.Generation!=input.Generation||wakeup.Phase!=input.Phase||wakeup.WindowRevision!=input.WindowRevision
                     ||wakeup.Phase!=session.Phase||wakeup.WindowRevision!=session.WindowRevision||clock.GetUtcNow()<wakeup.DueUtc)return Project(session);
-                decision=wakeup.Kind=="decision";
-                recovered=session.ScheduledRecovery;
-                if(decision&&session.PendingPlan is not null){session.ScheduledRecovery=false;RecoverPending(session);return Project(session);}
-                if(!decision)
-                {
-                    if(session.Lifecycle!="phase-result")return Project(session);
-                    OpenHouseholdWindow(session);Persist(session.Id);
-                }
+                if(wakeup.Kind!="presentation"||session.Lifecycle!="phase-result")return Project(session);
+                OpenHouseholdWindow(session);Persist(session.Id);
                 session.ScheduledRecovery=false;
                 display=Project(session);own=ProjectTeam(session);
             }
-            if(decision){await CloseExpiredSerially(session,recovered);lock(gate)return Project(Require(session.Id));}
             await PublishRace(session,display,own);return display;
         }
         finally{mutations.Release();}

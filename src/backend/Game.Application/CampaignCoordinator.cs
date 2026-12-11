@@ -13,6 +13,7 @@ public sealed partial class CampaignCoordinator(SessionCoordinator weekends,ICam
     public const string CalendarVersion="authored-short-monza-monaco-v1";
     private readonly object gate=new();
     private readonly TimeProvider acquisitionClock=timeProvider??TimeProvider.System;
+    private static string CampaignName(CreateCampaignInput input)=>input.CampaignName?.Trim()??$"{input.Mode} · {(input.Calendar=="full"?"2026 Championship":"Monza & Monaco")} · {(input.PersonnelMode=="acquisition"?"Build your roster":"Preset rosters")}";
     public CampaignJoined Create(AuthIdentity identity,CreateCampaignInput input)
     {
         if(identity.Guest)throw new SessionFault(SessionFailure.Forbidden,"Use a permanent account to host a campaign.");
@@ -21,6 +22,9 @@ public sealed partial class CampaignCoordinator(SessionCoordinator weekends,ICam
             throw new SessionFault(SessionFailure.InvalidInput,"Choose a supported calendar, player name, distance and privacy mode.");
         if(input.ContentVersion is not(null or ContentVersion or ReleaseContent.PilotVersion or ReleaseContent.FullCalendarVersion or ReleaseContent.PersonnelVersion or ReleaseContent.CardVersion))
             throw new SessionFault(SessionFailure.InvalidInput,"Unsupported content version. Choose a compatible reviewed content pack.");
+        if(input.CampaignName is not null&&(string.IsNullOrWhiteSpace(input.CampaignName)||input.CampaignName.Trim().Length>80))
+            throw new SessionFault(SessionFailure.InvalidInput,"Choose a campaign name between 1 and 80 characters.");
+        input=input with{CampaignName=input.CampaignName?.Trim()};
         if((input.Calendar=="full")!=(ReleaseContent.IsFullCalendar(input.ContentVersion)))throw new SessionFault(SessionFailure.InvalidInput,"Choose the complete validated full-calendar content pack for full mode.");
         try{_=ChampionshipScoring.Score(input.Points??ChampionshipScoring.Default,[],[]);}catch(ArgumentException){throw new SessionFault(SessionFailure.InvalidInput,"Supply a named nonnegative points table.");}
         var id=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity.Uid+"/"+command.ToString("D"))))[..32].ToLowerInvariant();
@@ -70,6 +74,7 @@ public sealed partial class CampaignCoordinator(SessionCoordinator weekends,ICam
             // Commit the stable operation identity before calling the weekend. A lost acknowledgement or restart retries this same operation/session.
             if(record.StartCommandId is null)
             {
+                if(input.AiFinishes)FinishPreparationWithAi(current.SessionId,identity);
                 var preparation=weekends.PreparationPublic(current.SessionId);
                 if(!preparation.Readiness.All(t=>t.FinalReady))throw new SessionFault(SessionFailure.Conflict,"Every team must be final-ready before the host starts the weekend.");
                 record=record with{StartCommandId=command.ToString("D"),Revision=record.Revision+1};
@@ -83,13 +88,25 @@ public sealed partial class CampaignCoordinator(SessionCoordinator weekends,ICam
     }
     private JoinedLobby EnsureWeekend(CampaignRecord record,AuthIdentity identity)=>weekends.EnsureCampaignLobby(record.Calendar[record.EventIndex].SessionId,identity,
         new("open-equal",record.Input.Laps,record.Input.Seed,record.Input.Mode,record.Input.Name),EventPresets(record,record.Calendar[record.EventIndex].EventId),record.EventConditions[record.Calendar[record.EventIndex].EventId],record.Lifecycle=="acquiring",record.ConstructionRequired&&record.Construction is null||record.Lifecycle=="constructing");
+    public CampaignDisplaySnapshot Display(string id)
+    {
+        lock(gate)
+        {
+            // Spectating reads saved public progress; it never returns a membership or commits a result.
+            var snapshot=Project(Require(id).Record);
+            return new(snapshot.CampaignId,snapshot.CampaignName??"Campaign",snapshot.Revision,snapshot.Lifecycle,
+                snapshot.Calendar,snapshot.Teams,snapshot.EventIndex,snapshot.WeekendId,snapshot.Readiness,
+                snapshot.NextPreparation,snapshot.ConstructionReadiness,snapshot.Development,
+                snapshot.Acquisition?.AllRostersReady??true,snapshot.Standings,snapshot.ContentVersion,snapshot.Results??[]);
+        }
+    }
     private CampaignSnapshot Project(CampaignRecord record)
     {
         var current=record.Calendar[record.EventIndex];var lobby=weekends.LobbyPublic(current.SessionId);
         IReadOnlyList<PreparationReadiness> readiness=lobby.Lifecycle=="lobby"?[]:weekends.PreparationPublic(current.SessionId).Readiness;
-        var lifecycle=CampaignRules.Lifecycle(record.Lifecycle,lobby.Lifecycle);
+        var lifecycle=CampaignRules.Lifecycle(record.Lifecycle,lobby.Lifecycle);var next=NextProjection(record);
         return new(record.CampaignId,record.Revision,lifecycle,record.ContentVersion,record.CalendarVersion,record.Input.Mode,record.Calendar,record.Teams,
-            record.EventIndex,current.SessionId,readiness,CampaignRules.CanStart(lifecycle,readiness.Select(t=>t.FinalReady).ToArray()),FullCalendarAvailable:ReleaseContent.IsFullCalendar(record.ContentVersion),Points:record.Points??ChampionshipScoring.Default,Standings:ChampionshipScoring.Rebuild(CampaignScoringInputs.Entrants(record), (record.Contributions??[]).Select(c=>(IReadOnlyList<ChampionshipAward>)c.Awards)),Results:record.Contributions??[],NextPreparation:NextProjection(record),Acquisition:record.Acquisition is {} acquisition?new(acquisition.Version,acquisition.Pool.Version,acquisition.Pool.PriceVersion,acquisition.Offer?.TeamId,acquisition.Offer?.Slot,acquisition.TeamIds.Length*PersonnelAcquisition.RequiredSlots.Length,acquisition.Hires.Length,acquisition.Carousel!.Version,acquisition.Carousel.InitialOrder,acquisition.Carousel.Picks,acquisition.Carousel.Cursor,acquisition.TeamIds.All(t=>PersonnelAcquisition.RosterReady(acquisition,t)),record.AcquisitionAutomatic,record.AcquisitionWakeup?.DueUtc):null,Development:DevelopmentProjection(record),ConstructionRequired:record.ConstructionRequired,ConstructionReadiness:record.Construction is null?null:record.Teams.Select(team=>new ConstructionReadiness(team.TeamId,record.Construction.Confirmed?.ContainsKey(team.TeamId)==true,record.Construction.Confirmed?.ContainsKey(team.TeamId)!=true?"pending":(record.ConstructionChoices??[]).Any(c=>c.TeamId==team.TeamId&&c.Source=="unclaimed-ai")?"unclaimed-ai":"manual-confirmation")).ToArray());
+            record.EventIndex,current.SessionId,readiness,CampaignRules.CanStart(lifecycle,readiness.Select(t=>t.FinalReady).ToArray()),FullCalendarAvailable:ReleaseContent.IsFullCalendar(record.ContentVersion),Points:record.Points??ChampionshipScoring.Default,Standings:ChampionshipScoring.Rebuild(CampaignScoringInputs.Entrants(record), (record.Contributions??[]).Select(c=>(IReadOnlyList<ChampionshipAward>)c.Awards)),Results:record.Contributions??[],NextPreparation:next,Acquisition:record.Acquisition is {} acquisition?new(acquisition.Version,acquisition.Pool.Version,acquisition.Pool.PriceVersion,acquisition.Offer?.TeamId,acquisition.Offer?.Slot,acquisition.TeamIds.Length*PersonnelAcquisition.RequiredSlots.Length,acquisition.Hires.Length,acquisition.Carousel!.Version,acquisition.Carousel.InitialOrder,acquisition.Carousel.Picks,acquisition.Carousel.Cursor,acquisition.TeamIds.All(t=>PersonnelAcquisition.RosterReady(acquisition,t)),record.AcquisitionAutomatic,record.AcquisitionWakeup?.DueUtc):null,Development:DevelopmentProjection(record),ConstructionRequired:record.ConstructionRequired,ConstructionReadiness:record.Construction is null?null:record.Teams.Select(team=>new ConstructionReadiness(team.TeamId,record.Construction.Confirmed?.ContainsKey(team.TeamId)==true,record.Construction.Confirmed?.ContainsKey(team.TeamId)!=true?"pending":(record.ConstructionChoices??[]).Any(c=>c.TeamId==team.TeamId&&c.Source=="unclaimed-ai")?"unclaimed-ai":"manual-confirmation")).ToArray(),CampaignName:CampaignName(record.Input),Gate:Gate(record,lifecycle,readiness,next));
     }
     private StoredCampaign RequireHost(string id,AuthIdentity identity){var saved=Require(id);if(saved.Record.HostUid!=identity.Uid)throw new SessionFault(SessionFailure.Forbidden,"Only this campaign's host can begin an event.");return saved;}
     private StoredCampaign Require(string id)=>ReadOptional(id)??throw new SessionFault(SessionFailure.Unavailable,"Campaign unavailable.");

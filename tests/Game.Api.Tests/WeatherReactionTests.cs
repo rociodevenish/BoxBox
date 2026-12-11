@@ -13,13 +13,13 @@ namespace Game.Api.Tests;
 public class WeatherReactionTests
 {
     [Fact]
-    public async Task Household_weather_deadline_and_partial_lock_survive_durable_restart_and_fill_only_missing_team()
+    public async Task Household_weather_window_and_partial_lock_survive_durable_restart_and_host_bailout_fills_only_missing_team()
     {
-        var clock=new DeadlineTests.ControlledClock();
-        WebApplicationFactory<Program> Durable()=>DeadlineTests.Server(clock,true).WithWebHostBuilder(builder=>
+        var clock=new DecisionWindowTests.ControlledClock();
+        WebApplicationFactory<Program> Durable()=>DecisionWindowTests.Server(clock,true).WithWebHostBuilder(builder=>
             builder.ConfigureServices(services=>services.AddSingleton<IRacePresets,WeatherReactionRacePresets>()));
         await using var server=Durable();using var client=server.CreateClient();
-        var(id,device)=await DeadlineTests.StartShared(client);var route="/api/lobbies/"+id;
+        var(id,device)=await DecisionWindowTests.StartShared(client);var route="/api/lobbies/"+id;
         foreach(var team in new[]{"team-01","team-02"})
         {
             var own=(await client.GetFromJsonAsync<TeamSnapshot>($"{route}/teams/{team}?deviceId={device}"))!;
@@ -28,25 +28,25 @@ public class WeatherReactionTests
             (await client.PostAsJsonAsync($"{route}/teams/{team}/plans?deviceId={device}",normal)).EnsureSuccessStatusCode();
         }
         var before=(await client.GetFromJsonAsync<PublicSnapshot>("/api/sessions/"+id))!;
-        Assert.Equal(22,before.RaceTime,8);Assert.Equal(120,before.TimingPolicy!.EffectiveSeconds);
+        Assert.Equal(22,before.RaceTime,8);
         var first=(await client.GetFromJsonAsync<TeamSnapshot>($"{route}/teams/team-01?deviceId={device}"))!;
         var acceptedCommand=new TeamCommand(Guid.NewGuid().ToString(),first.Phase,first.CommandRevision,
             first.Cars.Select(car=>new CarCommand(car.DriverId,"Push","Stay Out",null,"Neutral")).ToArray(),"Weather");
         var accepted=await client.PostAsJsonAsync($"{route}/teams/team-01/plans?deviceId={device}",acceptedCommand);accepted.EnsureSuccessStatusCode();
         await using var recovered=Durable();using var restored=recovered.CreateClient();restored.DefaultRequestHeaders.Authorization=client.DefaultRequestHeaders.Authorization;
         var saved=(await restored.GetFromJsonAsync<PublicSnapshot>("/api/sessions/"+id))!;
-        Assert.Equal(before.DecisionDeadlineUtc,saved.DecisionDeadlineUtc);Assert.Equal(before.WeatherReaction!.Identity,saved.WeatherReaction!.Identity);
+        Assert.Equal("awaiting-decisions",saved.Lifecycle);Assert.Equal(before.WeatherReaction!.Identity,saved.WeatherReaction!.Identity);
         Assert.Contains(saved.Readiness!,team=>team.TeamId=="team-01"&&team.Locked);
-        clock.Advance(TimeSpan.FromSeconds(120));
+        clock.Advance(TimeSpan.FromDays(1));
         var due=new DueTransitionInput(Guid.NewGuid().ToString(),saved.Phase,saved.WindowRevision);
-        var closed=await restored.PostAsJsonAsync(route+"/advance-due",due);closed.EnsureSuccessStatusCode();
+        var closed=await restored.PostAsJsonAsync(route+"/race/finish",due);closed.EnsureSuccessStatusCode();
         var after=(await closed.Content.ReadFromJsonAsync<PublicSnapshot>())!;
         Assert.Equal(72,after.RaceTime,8);
         Assert.Contains(after.DecisionSources!,source=>source.TeamId=="team-01"&&source.Source=="human");
         Assert.Contains(after.DecisionSources!,source=>source.TeamId=="team-02"&&source.Source=="timeout-ai");
         var retry=await restored.PostAsJsonAsync($"{route}/teams/team-01/plans?deviceId={device}",acceptedCommand);retry.EnsureSuccessStatusCode();
         Assert.Equal(await accepted.Content.ReadAsStringAsync(),await retry.Content.ReadAsStringAsync());
-        var repeated=(await(await restored.PostAsJsonAsync(route+"/advance-due",due)).Content.ReadFromJsonAsync<PublicSnapshot>())!;
+        var repeated=(await(await restored.PostAsJsonAsync(route+"/race/finish",due)).Content.ReadFromJsonAsync<PublicSnapshot>())!;
         Assert.Equal(after.Revision,repeated.Revision);
     }
 

@@ -193,7 +193,7 @@ public sealed class PreparationTests
     }
 
     [Fact]
-    public async Task Confirmed_practice_is_one_time_private_and_stable_after_final_candidate_edits()
+    public async Task Recorded_practice_is_private_and_stable_after_final_candidate_edits()
     {
         await using var server=LobbyTests.Server();using var client=server.CreateClient();
         client.DefaultRequestHeaders.Authorization=new("Bearer",await LobbyTests.Identity(false));

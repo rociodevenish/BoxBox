@@ -1,0 +1,41 @@
+<section class="workbench" [attr.aria-label]="'Preparation workbench'+(teamName()?' · '+teamName():'')">
+ @if(error()){<p role="alert">{{error()}}</p>}
+ @if(pending()&&!busy()){<button class="action" type="button" (click)="retry()">Retry the same change</button>}
+ @if(team();as state){
+  @if(state.lifecycle==='final-ready'||state.lifecycle==='locked'){
+   <div class="summary" role="region" aria-label="Preparation summary">
+    <p class="eyebrow">{{teamName()}} · Final-Ready</p><h2>{{state.lifecycle==='locked'?'Locked for qualifying':'Ready for qualifying'}}</h2>
+    <p>{{selectedPackage()?.name}} v{{selectedPackage()?.version}} · {{setupText(state.setup)}}</p>
+    <p>{{practiceCount()}} practice {{practiceCount()===1?'session':'sessions'}} run</p>
+    @if(state.lifecycle==='final-ready'){<button class="action" type="button" (click)="finalise('reopen')" [disabled]="busy()">Reopen preparation</button>}
+   </div>
+  }@else{
+   <p class="eyebrow">{{teamName()}} · Weekend preparation</p>
+   <ol class="checklist" aria-label="Preparation checklist">
+    <li><section aria-label="Race Package"><h3><span class="step">1</span>Race Package</h3><p>One completed package for both cars. Selection is free.</p>
+     <div class="options">@for(entry of state.preset.packageLibrary;track entry.packageId+entry.version){
+      <button type="button" class="option" [class.selected]="selected(entry)" [attr.aria-pressed]="selected(entry)" [attr.aria-label]="'Select '+entry.name+' v'+entry.version" [disabled]="!editable()||!entry.completed" (click)="selectPackage(entry)">
+       <strong>{{entry.name}} v{{entry.version}}</strong>
+       <span class="effects">@for(change of entries(entry.strengths).slice(0,2);track change[0]){<span>{{label(change[0])}} +{{change[1]}}</span>}@for(change of entries(entry.compromises).slice(0,2);track change[0]){<span>{{label(change[0])}} {{change[1]}}</span>}@if(!entries(entry.strengths).length&&!entries(entry.compromises).length){<span>Balanced baseline</span>}</span>
+      </button>}</div>
+    </section></li>
+    <li><section aria-label="Weekend Setup"><h3><span class="step">2</span>Weekend Setup</h3><p>One setup for both cars. Changes save as you choose. <span role="status" aria-label="Setup save state">{{saved()}}</span></p>
+     @for(axis of axes;track axis.key){<fieldset [disabled]="!editable()"><legend>{{axis.name}}</legend><div class="options">@for(name of axis.choices;track $index){<label class="option" [class.selected]="draft()?.[axis.key]===$index-2"><input type="radio" [name]="teamId()+'-'+axis.key" [checked]="draft()?.[axis.key]===$index-2" [attr.aria-label]="axis.name+': '+name" (change)="choice(axis.key,$index-2)" />{{name}}</label>}</div></fieldset>}
+     @if(state.guidance?.recommendation;as recommendation){<p>{{recommendation.choiceExplanation}}</p><button class="action" type="button" (click)="useRecommendation()" [disabled]="!editable()">Use recommended setup</button>}
+    </section></li>
+    <li><section aria-label="Practice"><h3><span class="step">3</span>Practice</h3><p>Optional · {{practiceCount()}} of {{state.practiceLimit??3}} sessions used. Each session tests the saved package and setup.</p>
+     @if(practiceCount()<(state.practiceLimit??3)){<button class="action" type="button" (click)="practice()" [disabled]="!editable()||dirty()">Run Practice Session {{practiceCount()+1}}</button>}
+     @for(assessment of practices();track $index;let last=$last){<article class="practice" [attr.aria-label]="'Practice Session '+($index+1)+' feedback'">
+      <h4>Practice Session {{$index+1}}</h4><p class="tested">{{assessment.packageName}} · {{setupText(assessment.setup)}}</p><p>{{assessment.circuitFeedback}}</p>
+      <ul>@for(driver of assessment.drivers;track driver.driverId){<li>{{driver.name}} · {{driver.fit}} · {{driver.confidence}} confidence</li>}</ul>
+      @if(suggestion(assessment);as change){<p class="suggestion" aria-label="Suggested setup change">Suggested change · {{change.text}}</p>@if(last&&applicable(change)){<button class="action" type="button" (click)="apply(change)">Apply suggested change</button>}}
+      @else{<p class="suggestion" aria-label="Suggested setup change">Suggested change · none. Aero already suits this circuit; tune Mechanical or Tyres for your drivers.</p>}
+     </article>}
+    </section></li>
+    <li><section aria-label="Final-Ready"><h3><span class="step">4</span>Final-Ready</h3><p>Practice is optional. Mark your team ready when you are happy with the saved choices.</p>
+     <button class="action" type="button" (click)="finalise('confirm')" [disabled]="!editable()||dirty()">Complete weekend preparation</button>
+    </section></li>
+   </ol>
+  }
+ }@else if(!error()){<p role="status">Loading your preparation…</p>}
+</section>

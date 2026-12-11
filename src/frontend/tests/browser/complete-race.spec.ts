@@ -8,7 +8,7 @@ test('full race feedback can skip and replay, automatic next window resets both 
     const controller = await page.getByRole('link', { name: 'Open controller' }).getAttribute('href');
     const publicUrl = await page.getByRole('link', { name: 'Open public display' }).getAttribute('href');
     const display = await context.newPage(); await display.setViewportSize({ width: 1920, height: 1080 }); await display.goto(publicUrl!);
-    await display.getByLabel('Display settings',{exact:true}).click();await display.getByLabel('Playback seconds').fill('10');
+    await expect(display.getByLabel('Playback seconds')).toHaveCount(0);
     await page.goto(controller!);
     await page.getByRole('region', { name: 'Car 1 — Driver 1' }).getByRole('button', { name: 'Push', exact: true }).click();
     await page.getByRole('region', { name: 'Car 2 — Driver 2' }).getByRole('button', { name: 'Pit', exact: true }).click();
@@ -18,7 +18,7 @@ test('full race feedback can skip and replay, automatic next window resets both 
     await expect(display.getByRole('region', {name:'Race board'})).toBeVisible();
     await expect(display.getByText('No overtakes or pit events reported in this race window.')).toHaveCount(0);
     await expect(display.getByRole('table')).not.toContainText('Hard');
-    await display.getByRole('button', { name: 'Skip playback' }).click();
+    await expect(display.getByRole('button',{name:'Replay feedback',exact:true})).toBeVisible();
     await expect(display.getByRole('list', { name: 'Chronological public event list' })).toContainText('Driver 2 entered the pit lane');
     await expect(display.getByRole('table')).toContainText('Hard');
     await display.getByRole('button', { name: 'Replay feedback' }).click();
@@ -50,7 +50,7 @@ test('full race feedback can skip and replay, automatic next window resets both 
     await expect(display.getByRole('region', {name:'Race board'})).toBeVisible();
     await expect(display.getByRole('heading', {name:'Final Classification'})).toHaveCount(0);
     await expect(display.getByRole('table')).not.toContainText('Eligible');
-    await display.getByRole('button', { name: 'Skip playback' }).click();
+    await expect(display.getByRole('button',{name:'Replay feedback',exact:true})).toBeVisible();
     await expect(display.getByText('Final results ready',{exact:true})).toBeVisible();
     const final = await (await page.request.get('/api/sessions/' + new URL(page.url()).pathname.split('/').at(-1))).json();
     await expect(display.getByRole('table')).toHaveCount(1);
@@ -74,7 +74,7 @@ test('reduced motion reconciles all current phase feedback immediately and repla
     const controller=await page.getByRole('link',{name:'Open controller'}).getAttribute('href');
     const url=await page.getByRole('link',{name:'Open public display'}).getAttribute('href');
     const display=await context.newPage();await display.emulateMedia({reducedMotion:'reduce'});await display.goto(url!);
-    await display.getByLabel('Display settings',{exact:true}).click();await display.getByLabel('Playback seconds').fill('5');await page.goto(controller!);
+    await expect(display.getByLabel('Playback seconds')).toHaveCount(0);await page.goto(controller!);
     await page.getByRole('button',{name:'Approve Plan'}).click();await page.getByRole('button',{name:'Confirm plan'}).click();
     await expect(display.getByText('Race feedback complete · next choices are open',{exact:true})).toBeVisible();
     await expect(display.getByRole('button',{name:'Skip playback'})).toHaveCount(0);

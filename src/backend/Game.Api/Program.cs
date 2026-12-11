@@ -10,6 +10,11 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.W
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<FirebaseIdentity>();
 builder.Services.AddSingleton<HouseholdSubscriptions>();
+builder.Services.AddSingleton<LobbyPresence>();
+builder.Services.AddSingleton<AwaitingStatus>();
+builder.Services.AddHostedService<AwaitingSweep>();
+builder.Services.AddSingleton<PlaybackReveal>();
+builder.Services.AddHostedService<PlaybackRevealSweep>();
 builder.Services.AddSingleton<ISessionNotifications, SessionNotifications>();
 if(builder.Configuration["Weather:Policy"] is {Length:>0} weatherPolicy)
 {
@@ -29,8 +34,16 @@ if(builder.Configuration["Disruptions:Policy"] is {Length:>0} disruptionPolicy)
     builder.Services.AddSingleton<IOpeningDisruptionPolicy,AuthoredDisruptionPolicy>();
 }
 builder.Services.AddSingleton<ISessionStore>(_ => builder.Configuration["Persistence:ProjectId"] is { Length: > 0 } project
-    ? new FirestoreSessionStore(project, builder.Configuration["Persistence:EmulatorHost"] ?? Environment.GetEnvironmentVariable("FIRESTORE_EMULATOR_HOST"))
-    : new VolatileSessionStore());
+    ? PreparedStore(project)
+    : builder.Environment.IsDevelopment()&&builder.Configuration["Persistence:Mode"]!="memory"
+        ? new FileSessionStore(builder.Configuration["Persistence:LocalPath"]??Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath,"../../../.tools/local-state")))
+        : new VolatileSessionStore());
+FirestoreSessionStore PreparedStore(string project)
+{
+    var store=new FirestoreSessionStore(project,builder.Configuration["Persistence:EmulatorHost"]??Environment.GetEnvironmentVariable("FIRESTORE_EMULATOR_HOST"));
+    try{store.PrepareMembershipIndex(builder.Configuration.GetValue<int?>("Persistence:MembershipMigrationLimit")??1000);return store;}
+    catch{store.Dispose();throw;}
+}
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<IGoogleWakeupTokens,GoogleWakeupTokens>();
 builder.Services.AddSingleton<WakeupIdentity>();
@@ -68,7 +81,20 @@ app.Use(async (context, next) =>
         await context.Response.WriteAsJsonAsync(new { code = fault.Failure.ToString(), message = fault.Message, currentState=fault.CurrentState });
     }
 });
+app.Use(async(context,next)=>
+{
+    await next(context);
+    if(!HttpMethods.IsPost(context.Request.Method)||context.Response.StatusCode>=400||!context.Request.Path.StartsWithSegments("/api"))return;
+    var awaiting=context.RequestServices.GetRequiredService<AwaitingStatus>();
+    if(context.Request.Path.StartsWithSegments("/api/lobbies")&&context.GetRouteValue("id") is string session)
+    {
+        if(context.GetRouteValue("teamId") is string teamId)awaiting.RecordActivity(session,teamId);else awaiting.Watch(session);
+        context.RequestServices.GetRequiredService<PlaybackReveal>().Watch(session);
+    }
+    await awaiting.PublishChanged();
+});
 app.MapLobbyEndpoints();
+app.MapGet("/api/lobbies/{id}/awaiting",(string id,AwaitingStatus awaiting)=>awaiting.Snapshot(id));
 app.MapCampaignEndpoints();
 app.MapPreparationEndpoints();
 app.MapQualifyingEndpoints();

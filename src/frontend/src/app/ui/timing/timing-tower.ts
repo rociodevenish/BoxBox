@@ -33,7 +33,7 @@ import { TimingRow } from "./timing-row";
       </thead>
       <tbody>
         @for (row of classification().rows; track row.driver.id) {
-          <tr app-timing-row [row]="row" [highlighted]="highlightedDriverId() ? row.driver.id === highlightedDriverId() : null" [compact]="classification().compact ?? false" [interactive]="interactive()" (driverSelected)="driverSelected.emit($event)"></tr>
+          <tr app-timing-row [row]="row" [highlighted]="highlight(row.driver.id)" [compact]="classification().compact ?? false" [interactive]="interactive()" (driverSelected)="driverSelected.emit($event)"></tr>
         }
       </tbody>
     </table>
@@ -138,10 +138,13 @@ import { TimingRow } from "./timing-row";
 })
 export class TimingTower {
   readonly highlightedDriverId = input<string | null>(null);
+  /** Every car this device controls. When given, even empty, it replaces the default leader highlight. */
+  readonly highlightedDriverIds = input<string[] | null>(null);
   readonly inline = input(false);
   readonly interactive = input(false);
   readonly driverSelected = output<string>();
   readonly classification = input.required<PublicClassification>();
+  highlight(id:string){const many=this.highlightedDriverIds();if(many)return many.includes(id);const one=this.highlightedDriverId();return one?id===one:null;}
   hasStopCounts(){return this.classification().rows.some(row=>row.completedPitStops!==undefined);}
   hasAge(){return this.classification().rows.some(row=>row.tyreAge!==undefined);}
 }

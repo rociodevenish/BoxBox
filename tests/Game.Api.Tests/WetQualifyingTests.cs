@@ -7,7 +7,7 @@ using Xunit;
 namespace Game.Api.Tests;
 public sealed partial class QualifyingTests
 {
- [Fact] public async Task Wet_grid_precedes_simultaneous_starting_tyres_and_accepted_locks_survive_restart_timeout_and_pause()
+ [Fact] public async Task Wet_grid_precedes_simultaneous_starting_tyres_and_accepted_locks_survive_restart_pause_and_the_host_ai_finish()
  {
   var store=Store();var clock=new Clock();var token=await LobbyTests.Identity(false);
   await using var server=Server(store,clock).WithWebHostBuilder(b=>b.ConfigureServices(s=>s.AddSingleton<IRacePresets>(new WetTyreRacePresets())));
@@ -18,7 +18,7 @@ public sealed partial class QualifyingTests
   {
    var before=await client.GetFromJsonAsync<JsonElement>(root);
    Assert.Equal((stage-1)*180+90,before.GetProperty("weather").GetProperty("time").GetDouble());
-   clock.Advance(60);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
+   await HostGateBailout.PassOpenGate(client,id);
    var result=await client.GetFromJsonAsync<JsonElement>(root);
    if(stage<3)(await client.PostAsJsonAsync(root+"/continue",new{commandId=Guid.NewGuid().ToString(),phase=stage,windowRevision=result.GetProperty("windowRevision").GetInt64()})).EnsureSuccessStatusCode();
   }
@@ -36,7 +36,9 @@ public sealed partial class QualifyingTests
   clock.Advance(600);await restarted.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
   Assert.Equal("starting-tyres",(await recovered.GetFromJsonAsync<JsonElement>(root)).GetProperty("lifecycle").GetString());
   (await recovered.PostAsJsonAsync(endpoint,command)).EnsureSuccessStatusCode();
-  (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/resume",new{})).EnsureSuccessStatusCode();clock.Advance(60);await restarted.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
+  (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/resume",new{})).EnsureSuccessStatusCode();clock.Advance(3600);await restarted.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
+  var waiting=await recovered.GetFromJsonAsync<JsonElement>(root);Assert.Equal("starting-tyres",waiting.GetProperty("lifecycle").GetString());Assert.False(waiting.TryGetProperty("decisionDeadlineUtc",out _));
+  (await recovered.PostAsJsonAsync(root+"/finish",new{commandId=Guid.NewGuid().ToString(),phase=3,windowRevision=waiting.GetProperty("windowRevision").GetInt64()})).EnsureSuccessStatusCode();
   var race=await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}");Assert.NotNull(race!.Opening);Assert.True(race.Weather!.Time>=540);
   var accepted=await recovered.GetFromJsonAsync<QualifyingTeamSnapshot>(uri);Assert.Equal(command.Choices,accepted!.StartingCompounds);
   var fallback=await recovered.GetFromJsonAsync<QualifyingTeamSnapshot>(root+$"/teams/team-02?deviceId={device}");Assert.Equal("timeout-observation",fallback!.Source);Assert.Equal(fallback.StartingFallback,fallback.StartingCompounds);

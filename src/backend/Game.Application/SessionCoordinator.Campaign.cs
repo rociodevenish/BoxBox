@@ -75,6 +75,7 @@ public sealed partial class SessionCoordinator
             lobby.CampaignPresets=frozen;lobby.CampaignConditions=conditions;lobby.ModuleState["campaign-standby-v1"]=previousId;
             if(developmentPending)lobby.ModuleState["campaign-development-pending-v1"]="pending";
             lobby.Players.AddRange(previous.Players);lobby.Devices.AddRange(previous.Devices);
+            foreach(var pair in previous.ModuleState.Where(pair=>pair.Key.StartsWith(ReleasedClaimPrefix,StringComparison.Ordinal)))lobby.ModuleState[pair.Key]=pair.Value;
             foreach(var pair in previous.Assignments)lobby.Assignments.Add(pair.Key,pair.Value);
             foreach(var player in previous.Players)if(previous.ModuleState.TryGetValue(AssistancePrefix+player.Id,out var settings))lobby.ModuleState[AssistancePrefix+player.Id]=settings;
             // Weekend preparation is a new boundary: complete any authenticated device return,
@@ -89,16 +90,25 @@ public sealed partial class SessionCoordinator
     {
         lock(gate){RefreshCampaignWeekend(id);var lobby=RequireLobby(id);RequireHost(lobby,identity);if(lobby.ModuleState.Remove("campaign-standby-v1")){lobby.Revision++;Persist(id);}}
     }
+    private (Lobby Lobby,Player? Player,bool OriginalMember) ResolveCampaignPlayer(string firstId,string currentId,AuthIdentity identity)
+    {
+        RefreshCampaignWeekend(firstId);if(currentId!=firstId)RefreshCampaignWeekend(currentId);
+        var original=RequireLobby(firstId).Players.SingleOrDefault(p=>p.Uid==identity.Uid);
+        var lobby=RequireLobby(currentId);
+        return(lobby,original is null?null:lobby.Players.SingleOrDefault(p=>p.Id==original.Id&&p.Uid==identity.Uid),original is not null);
+    }
+    public bool IsCampaignMember(string firstId,string currentId,AuthIdentity identity)
+    {
+        lock(gate)return ResolveCampaignPlayer(firstId,currentId,identity).Player is not null;
+    }
     public JoinedLobby ReturnCampaignMember(string membershipId,string eventId,AuthIdentity identity,string? deviceId)
     {
         lock(gate)
         {
-            RefreshCampaignWeekend(membershipId);if(eventId!=membershipId)RefreshCampaignWeekend(eventId);var source=RequireLobby(membershipId);
-            var original=source.Players.SingleOrDefault(p=>p.Uid==identity.Uid)
-                ??throw new SessionFault(SessionFailure.Forbidden,"Only an existing campaign participant can return. Join the household first.");
-            var lobby=RequireLobby(eventId);
-            var player=lobby.Players.SingleOrDefault(p=>p.Id==original.Id&&p.Uid==identity.Uid)
-                ??throw new SessionFault(SessionFailure.Forbidden,"This participant does not belong to this event.");
+            var resolved=ResolveCampaignPlayer(membershipId,eventId,identity);
+            if(!resolved.OriginalMember)throw new SessionFault(SessionFailure.Forbidden,"Only an existing campaign participant can return. Join the household first.");
+            var lobby=resolved.Lobby;
+            var player=resolved.Player??throw new SessionFault(SessionFailure.Forbidden,"This participant does not belong to this event.");
             var device=lobby.Devices.SingleOrDefault(d=>d.Id==deviceId&&d.Uid==identity.Uid);
             if(device is null)
             {
@@ -108,12 +118,13 @@ public sealed partial class SessionCoordinator
             // return must also consider binding, including a device already known to this lobby.
             var owned=lobby.Assignments.Where(p=>p.Value.PlayerId==player.Id&&
                 !(p.Value.Approved&&(p.Value.DeviceId==device.Id||(p.Value.AdditionalDevices?.Contains(device.Id)??false)))).ToArray();
-            var changed=false;
+            var changed=player.Guest!=identity.Guest;
+            if(changed){lobby.Players[lobby.Players.IndexOf(player)]=player with{Guest=identity.Guest};lobby.Revision++;}
             if(lobby.Lifecycle is "lobby" or "preparing")
             {
                 foreach(var pair in owned)
                 {
-                    lobby.Assignments[pair.Key]=pair.Value with{DeviceId=device.Id,AdditionalDevices=[],Approved=true,Revision=++lobby.Revision};
+                    lobby.Assignments[pair.Key]=pair.Value with{DeviceId=device.Id,AdditionalDevices=[],Revision=++lobby.Revision};
                     changed=true;
                 }
             }

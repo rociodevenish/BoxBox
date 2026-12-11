@@ -2,6 +2,7 @@ namespace Game.Application;
 
 public sealed class CampaignStore(ISessionStore sessions):ICampaignStore
 {
+ public IReadOnlyList<string> FindByMember(string uid)=>sessions.FindByMember(uid).Select(SessionMembershipIndex.CampaignCandidate).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
  private const string StorageFormat="campaign-brotli-json-v1";
  public IReadOnlyList<string> ListScheduled()=>sessions.ListSessions().Where(id=>id.StartsWith("campaign-",StringComparison.Ordinal)).Select(id=>id[9..]).ToArray();
  public StoredCampaign? Read(string id)

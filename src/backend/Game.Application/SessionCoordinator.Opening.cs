@@ -44,8 +44,7 @@ public sealed partial class SessionCoordinator
         {
             OpeningReplay=new(input,AutomaticRaceStart.OutcomeHash(start.Opening),qualifying.Preparation.ContextId),
             RequiredTeams=lobby.RequiredTeams,Paused=qualifying.Paused,Lifecycle=start.Opening.Finished?"finished":"phase-result",
-            EngineEventCursor=start.Opening.Events.Count,DeferNextWindow=true,
-            TimingPolicy=BuildTimingPolicy(lobby,lobby.RequiredTeams)
+            EngineEventCursor=start.Opening.Events.Count,DeferNextWindow=true
         };
         var changes=start.Opening.Classification.Count(c=>grid.Single(g=>g.EntryId==c.DriverId).Position!=c.Position);
         session.Presentation=new(Guid.NewGuid().ToString(),0,changes,0,0,0,0,0,

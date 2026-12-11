@@ -1,27 +1,29 @@
 namespace Game.Application;
 public sealed partial class SessionCoordinator
 {
+ /// <summary>Host-only: resolves the player behind an assigned team so a nudge can reach that player's devices. Nothing changes in the lobby.</summary>
+ public string NudgeTarget(string id,AuthIdentity identity,string teamId)
+ {
+  lock(gate)
+  {
+   var lobby=RequireLobby(id);RequireHost(lobby,identity);
+   return lobby.Assignments.GetValueOrDefault(teamId??"")?.PlayerId??throw new SessionFault(SessionFailure.InvalidInput,"Choose an assigned team to nudge.");
+  }
+ }
  public async Task<LobbySnapshot> SetHouseholdPaused(string id,AuthIdentity identity,bool paused)
  {
   await mutations.WaitAsync();try
   {
    Session session;lock(gate){var lobby=RequireLobby(id);RequireHost(lobby,identity);if(lobby.Race is null&&lobby.ModuleState.ContainsKey(QualifyingModule))return SetQualifyingPaused(lobby,paused);session=lobby.Race??throw new SessionFault(SessionFailure.Conflict,"Start the race before pausing.");}
-   if(paused&&IsDecisionDue(session))await CloseExpiredSerially(session,true);
    PublicSnapshot display;TeamSnapshot own;LobbySnapshot lobbyState;
    lock(gate)
    {
     var lobby=RequireLobby(id);session=lobby.Race!;
     if(session.Paused==paused)return ProjectLobby(lobby);
-    if(paused&&session.DecisionDeadlineUtc is {} deadline){session.PausedRemainingSeconds=Math.Max(0,(deadline-clock.GetUtcNow()).TotalSeconds);session.DecisionDeadlineUtc=null;}
-    session.Paused=paused;lobby.Revision++;session.Revision++;
+    session.Paused=paused;lobby.Revision++;session.Revision++;PauseRaceTimeline(session,paused);
     if(paused)PauseProgression(session);
     if(paused&&session.Lifecycle=="awaiting-decisions")session.Lifecycle="paused-decisions";
-    if(!paused&&session.Lifecycle=="paused-decisions")
-    {
-     session.Lifecycle="awaiting-decisions";
-     session.DecisionDeadlineUtc=clock.GetUtcNow().AddSeconds(session.PausedRemainingSeconds??session.TimingPolicy?.EffectiveSeconds??90);
-     session.PausedRemainingSeconds=null;WindowOpened(session);
-    }
+    if(!paused&&session.Lifecycle=="paused-decisions")session.Lifecycle="awaiting-decisions";
     if(!paused&&session.Lifecycle=="phase-result"&&!ResumePresentation(session))OpenHouseholdWindow(session);
     Persist(id);display=Project(session);own=ProjectTeam(session);lobbyState=ProjectLobby(lobby);
    }
@@ -40,7 +42,10 @@ public sealed partial class SessionCoordinator
   if(session.WindowKind=="SafetyCar")session.FrozenOpponents=FreezeSafetyCar(session,session.Drivers.Select(driver=>driver.Team).Distinct().Where(team=>!session.RequiredTeams.Contains(team)));
   if(session.WindowKind=="Weather")session.FrozenOpponents=FreezeWeather(session,session.Drivers.Select(driver=>driver.Team).Distinct().Where(team=>!session.RequiredTeams.Contains(team)));
   session.WindowTimestamp=System.Diagnostics.Stopwatch.GetTimestamp();
-  if(lobbies.TryGetValue(session.Id,out var lobby))InitializeDecisionWindow(session,lobby);
+  if(!lobbies.TryGetValue(session.Id,out var lobby))return;
+  InitializeDecisionWindow(session,lobby);
+  // No decision clock lets AI fill a window, so a lobby window no human can command would wait forever.
+  if(session.RequiredTeams.Length==0){CompleteResolution(session,session.FrozenOpponents,0);CommitResolvedPhase(session,null,null);}
  }
  public async Task<LobbySnapshot> RevokeDevice(string id,AuthIdentity identity,string deviceId)
  {

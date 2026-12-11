@@ -40,9 +40,6 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
         public bool DeferNextWindow { get; set; }
         public bool ScheduledRecovery { get; set; }
         public Dictionary<string,string> ModuleState { get; set; }=[];
-        public DateTimeOffset? DecisionDeadlineUtc { get; set; }
-        public double? PausedRemainingSeconds { get; set; }
-        public DecisionTimingPolicy? TimingPolicy { get; set; }
         public Dictionary<string,DriverDecision> FrozenTimeoutDecisions { get; set; }=[];
         public Dictionary<string,string> TimeoutSources { get; set; }=[];
         public IReadOnlyList<TeamDecisionSource> LastDecisionSources { get; set; }=[];
@@ -170,7 +167,7 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
             session.Configuration.Laps, state.Time, Array.AsReadOnly(rows), session.Events, session.Presentation,
             state.Finished ? 0 : session.Configuration.Incidents is null ? Math.Min(5, session.Configuration.Laps - state.LeaderLap)
                 : Math.Round(Math.Min(session.Configuration.NormalPhaseLaps??5,Math.Max(0,session.Configuration.Laps-state.Classification.Where(row=>row.RetirementTime is null&&row.FinishTime is null).Select(row=>row.Laps+row.Progress).DefaultIfEmpty(session.Configuration.Laps).Max())),3),
-            Array.AsReadOnly(session.RequiredTeams.Select(team => new TeamReadiness(team, session.Locks.ContainsKey(team))).ToArray()),session.Paused || session.StorageError, session.DecisionDeadlineUtc, session.PausedRemainingSeconds, session.TimingPolicy, clock.GetUtcNow(), session.LastDecisionSources,PublicControl(session),Progress(session).PresentationDeadline,Progress(session).PresentationRemaining,session.WindowRevision,ProjectOpening(session),ProjectSafetyCar(session),state.Weather,session.Configuration.WetTyres is null?null:true,state.WeatherReaction);
+            Array.AsReadOnly(session.RequiredTeams.Select(team => new TeamReadiness(team, session.Locks.ContainsKey(team))).ToArray()),session.Paused || session.StorageError, clock.GetUtcNow(), session.LastDecisionSources,PublicControl(session),Progress(session).PresentationDeadline,Progress(session).PresentationRemaining,session.WindowRevision,ProjectOpening(session),ProjectSafetyCar(session),state.Weather,session.Configuration.WetTyres is null?null:true,state.WeatherReaction,RaceTimeline(session)?.Public(clock.GetUtcNow()));
     }
     private static PublicGap ProjectGap(TimingGap gap) => gap.Laps > 0 ? new("laps", Laps: gap.Laps)
         : gap.Seconds is { } seconds ? new("time", seconds) : new("unavailable");
@@ -223,7 +220,6 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
         if(command.Cars.Count != ExpectedCommandDrivers(session,teamId).Length || !command.Cars.Select(car=>car.DriverId).Order().SequenceEqual(ExpectedCommandDrivers(session,teamId).Order()))
             throw new SessionFault(SessionFailure.InvalidInput,"Submit exactly the cars requiring choices in this window.");
         if(identity is not null&&CurrentControl(session,teamId)!=ControlMode.Human)throw new SessionFault(SessionFailure.Conflict,"AI is responsible for this phase. Request reclaim for the next boundary.",Project(session));
-        if(IsDecisionDue(session)){await CloseExpiredSerially(session,false);lock(gate)throw new SessionFault(SessionFailure.Conflict,"The decision deadline passed. Refresh the current phase; accepted locks were preserved.",Project(Require(id)));}
         lock(gate)
         {
             if(command.WindowKind!=session.WindowKind)throw new SessionFault(SessionFailure.Conflict,"This command belongs to a different window kind.");
@@ -247,7 +243,6 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
                     throw new SessionFault(SessionFailure.InvalidInput, "A battle or pit instruction is unavailable. Review both cars.");
                 complete.Add(car.DriverId, new(pace, car.Pit == "Pit" ? Enum.Parse<TyreCompound>(car.Compound!) : null, battle));
             }
-            if(IsDecisionDue(session))throw new SessionFault(SessionFailure.Conflict,"The decision deadline passed before this complete plan could lock.",Project(session));
             if (identity is not null)
             {
                 foreach (var car in complete.Where(pair => !session.FrozenOpponents.ContainsKey(pair.Key))) session.HumanDecisions.Add(car.Key, car.Value);
@@ -297,6 +292,7 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
     }    private void CompleteResolution(Session session, IReadOnlyDictionary<string, DriverDecision> complete, double decisionMilliseconds)
     {
             var resolutionStarted = Stopwatch.GetTimestamp();
+            var before=session.Engine.GetState();var fromLap=before.LeaderLap;
             var operation=session.WindowKind??"Normal";
             var result = ResolveOperation(session.Engine,operation,complete);
             session.OperationKinds.Add(operation);
@@ -329,6 +325,7 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
                     +$" {entries} pit entries · {changes} tyre changes."};
             else if(operation=="SafetyCar")session.Presentation=session.Presentation with{Summary="Safety Car running complete. Racing resumes from current positions with a fresh normal decision window."};
             else if(result.Interruption is {} disruption)session.Presentation=session.Presentation with{Summary=$"Safety Car deployed: {disruption.Kind} observed at {disruption.Time:F1}s. Choose legal pit instructions."};
+            RecordRaceTimeline(session,operation,before,fresh.Select(pair=>pair.item).ToArray(),selected.Select(pair=>pair.item).ToArray(),complete,result);
             session.Lifecycle = result.Finished ? "finished" : "phase-result"; session.Revision++;
             session.PresentationPhases.Add(session.Presentation.Cursor, session.Phase);
     }

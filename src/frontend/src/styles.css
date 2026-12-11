@@ -52,3 +52,4 @@ a {
 section {
   scroll-margin-top: 24px;
 }
+.app-back-nav{margin-bottom:20px}.app-back-nav a.app-back-link{padding:4px 0;border:0;border-radius:0;color:var(--color-muted);font-size:.9rem;text-decoration:underline;text-underline-offset:4px}.app-secondary-nav{display:flex;flex-wrap:wrap;gap:16px;font-size:.85rem;margin:0 0 24px}.app-secondary-nav a{border:0;padding:4px 0;color:var(--color-muted)}

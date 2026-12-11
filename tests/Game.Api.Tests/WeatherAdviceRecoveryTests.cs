@@ -29,7 +29,7 @@ public sealed partial class QualifyingTests
         (await client.PostAsJsonAsync(root,await StartCommand(client,id))).EnsureSuccessStatusCode();
         for(var stage=1;stage<=3;stage++)
         {
-            clock.Advance(60);await server.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
+            await HostGateBailout.PassOpenGate(client,id);
             var result=await client.GetFromJsonAsync<JsonElement>(root);
             if(stage<3)(await client.PostAsJsonAsync(root+"/continue",new{commandId=Guid.NewGuid().ToString(),phase=stage,windowRevision=result.GetProperty("windowRevision").GetInt64()})).EnsureSuccessStatusCode();
         }
@@ -46,7 +46,8 @@ public sealed partial class QualifyingTests
         var accepted=await recovered.PostAsJsonAsync(endpoint,command);accepted.EnsureSuccessStatusCode();
         Assert.Equal(command.Choices,(await recovered.GetFromJsonAsync<QualifyingTeamSnapshot>(uri))!.StartingCompounds);
         Assert.False((await recovered.GetFromJsonAsync<JsonElement>(root)).TryGetProperty("forecast",out _));
-        clock.Advance(60);await restarted.Services.GetRequiredService<SessionCoordinator>().SweepWakeups();
+        var waiting=await recovered.GetFromJsonAsync<JsonElement>(root);Assert.Equal("starting-tyres",waiting.GetProperty("lifecycle").GetString());
+        (await recovered.PostAsJsonAsync(root+"/finish",new{commandId=Guid.NewGuid().ToString(),phase=3,windowRevision=waiting.GetProperty("windowRevision").GetInt64()})).EnsureSuccessStatusCode();
         var race=(await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;
         Assert.True(race.Weather!.Time>=540);Assert.NotNull(race.Opening);
         var retry=await recovered.PostAsJsonAsync(endpoint,command);retry.EnsureSuccessStatusCode();Assert.Equal(await accepted.Content.ReadAsStringAsync(),await retry.Content.ReadAsStringAsync());

@@ -24,25 +24,25 @@ public sealed class ProgressionTests
     [InlineData("sweep-token")]
     public async Task Valid_signature_still_requires_exact_task_principal_and_audience(string token)
     {
-        var clock=new DeadlineTests.ControlledClock();await using var server=Server(clock);using var callback=server.CreateClient();callback.DefaultRequestHeaders.Authorization=new("Bearer",token);
+        var clock=new DecisionWindowTests.ControlledClock();await using var server=Server(clock);using var callback=server.CreateClient();callback.DefaultRequestHeaders.Authorization=new("Bearer",token);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden,(await callback.PostAsJsonAsync("/internal/wakeups",new WakeupInput("unknown",Guid.NewGuid().ToString(),0,1))).StatusCode);
     }
     [Fact]
-    public async Task Stale_callback_after_restart_cannot_close_a_newer_overdue_window()
+    public async Task Stale_presentation_callback_after_restart_cannot_advance_a_newer_window()
     {
-        var clock=new DeadlineTests.ControlledClock();var delivery=new CapturedDelivery();string id;ScheduledWakeup obsolete;long revision;
+        var clock=new DecisionWindowTests.ControlledClock();var delivery=new CapturedDelivery();string id;ScheduledWakeup obsolete;long revision;
         await using(var server=Server(clock,delivery,true))
         {
-            using var host=server.CreateClient();var (session,device)=await DeadlineTests.StartShared(host);id=session;obsolete=delivery.Latest(id);await LockBoth(host,id,device);
-            var next=await host.PostAsJsonAsync($"/api/lobbies/{id}/continue",new DueTransitionInput(Guid.NewGuid().ToString(),0,1));next.EnsureSuccessStatusCode();revision=(await next.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt64();
+            using var host=server.CreateClient();var (session,device)=await DecisionWindowTests.StartShared(host);id=session;await LockBoth(host,id,device);obsolete=delivery.Latest(id);
+            var next=await host.PostAsJsonAsync($"/api/lobbies/{id}/continue",new DueTransitionInput(Guid.NewGuid().ToString(),0,obsolete.WindowRevision));next.EnsureSuccessStatusCode();revision=(await next.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt64();
         }
         clock.Advance(TimeSpan.FromDays(1));await using var restarted=Server(clock,delivery,true);using var callback=restarted.CreateClient();callback.DefaultRequestHeaders.Authorization=new("Bearer","task-token");
-        var state=await Send(callback,obsolete);Assert.Equal(revision,state.GetProperty("revision").GetInt64());Assert.Equal(5,state.GetProperty("leaderLap").GetInt32());
+        var state=await Send(callback,obsolete);Assert.Equal(revision,state.GetProperty("revision").GetInt64());Assert.Equal(1,state.GetProperty("phase").GetInt32());Assert.Equal(5,state.GetProperty("leaderLap").GetInt32());
     }
     [Fact]
     public async Task Presentation_pause_freezes_remaining_duration_and_resume_uses_a_new_delivery_generation()
     {
-        var clock=new DeadlineTests.ControlledClock();var delivery=new CapturedDelivery();await using var server=Server(clock,delivery);using var host=server.CreateClient();var (id,device)=await DeadlineTests.StartShared(host);await LockBoth(host,id,device);var old=delivery.Latest(id);
+        var clock=new DecisionWindowTests.ControlledClock();var delivery=new CapturedDelivery();await using var server=Server(clock,delivery);using var host=server.CreateClient();var (id,device)=await DecisionWindowTests.StartShared(host);await LockBoth(host,id,device);var old=delivery.Latest(id);
         clock.Advance(TimeSpan.FromSeconds(3));(await host.PostAsJsonAsync($"/api/lobbies/{id}/pause",new{})).EnsureSuccessStatusCode();
         clock.Advance(TimeSpan.FromHours(1));(await host.PostAsJsonAsync($"/api/lobbies/{id}/resume",new{})).EnsureSuccessStatusCode();
         var resumed=await host.GetFromJsonAsync<JsonElement>($"/api/sessions/{id}");Assert.Equal(clock.GetUtcNow().AddSeconds(5),resumed.GetProperty("presentationDeadlineUtc").GetDateTimeOffset());
@@ -52,8 +52,8 @@ public sealed class ProgressionTests
     [Fact]
     public async Task Failed_enqueue_preserves_committed_outcome_and_independent_authenticated_sweep_repairs_progression()
     {
-        var clock=new DeadlineTests.ControlledClock();var delivery=new CapturedDelivery{Fail=true};await using var server=Server(clock,delivery,true);using var host=server.CreateClient();
-        var (id,device)=await DeadlineTests.StartShared(host);await LockBoth(host,id,device);
+        var clock=new DecisionWindowTests.ControlledClock();var delivery=new CapturedDelivery{Fail=true};await using var server=Server(clock,delivery,true);using var host=server.CreateClient();
+        var (id,device)=await DecisionWindowTests.StartShared(host);await LockBoth(host,id,device);
         var committed=await host.GetFromJsonAsync<JsonElement>($"/api/sessions/{id}");Assert.Equal(5,committed.GetProperty("leaderLap").GetInt32());
         clock.Advance(TimeSpan.FromSeconds(8));delivery.Fail=false;using var sweep=server.CreateClient();sweep.DefaultRequestHeaders.Authorization=new("Bearer","sweep-token");
         (await sweep.PostAsJsonAsync("/internal/wakeups/sweep",new{})).EnsureSuccessStatusCode();
@@ -62,8 +62,8 @@ public sealed class ProgressionTests
     [Fact]
     public async Task Trusted_delivery_advances_without_display_and_duplicate_or_paused_generations_do_not_advance()
     {
-        var clock=new DeadlineTests.ControlledClock();var delivery=new CapturedDelivery();await using var server=Server(clock,delivery);using var host=server.CreateClient();
-        var (id,device)=await DeadlineTests.StartShared(host);await LockBoth(host,id,device);var intent=delivery.Latest(id);
+        var clock=new DecisionWindowTests.ControlledClock();var delivery=new CapturedDelivery();await using var server=Server(clock,delivery);using var host=server.CreateClient();
+        var (id,device)=await DecisionWindowTests.StartShared(host);await LockBoth(host,id,device);var intent=delivery.Latest(id);
         await using var subscriber=new Microsoft.AspNetCore.SignalR.Client.HubConnectionBuilder().WithUrl("http://localhost/hubs/race",options=>{options.Transports=Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling;options.HttpMessageHandlerFactory=_=>server.Server.CreateHandler();}).Build();
         var updates=System.Threading.Channels.Channel.CreateUnbounded<JsonElement>();subscriber.On<JsonElement>("publicSnapshot",state=>updates.Writer.TryWrite(state));await subscriber.StartAsync();await subscriber.InvokeAsync<JsonElement>("SubscribePublic",id);
         clock.Advance(TimeSpan.FromSeconds(8));using var callback=server.CreateClient();callback.DefaultRequestHeaders.Authorization=new("Bearer","task-token");
@@ -78,9 +78,9 @@ public sealed class ProgressionTests
     [Fact]
     public async Task Failed_window_save_returns_retryable_failure_without_publishing_an_unsaved_next_window()
     {
-        var clock=new DeadlineTests.ControlledClock();var delivery=new CapturedDelivery();using var underlying=new FirestoreSessionStore("demo-f1game",Environment.GetEnvironmentVariable("F1_RECOVERY_HOST")??"127.0.0.1:19100");var writes=new InterruptedWrites(underlying);
+        var clock=new DecisionWindowTests.ControlledClock();var delivery=new CapturedDelivery();using var underlying=new FirestoreSessionStore("demo-f1game",Environment.GetEnvironmentVariable("F1_RECOVERY_HOST")??"127.0.0.1:19100");var writes=new InterruptedWrites(underlying);
         await using var server=Server(clock,delivery).WithWebHostBuilder(builder=>builder.ConfigureServices(services=>services.AddSingleton<ISessionStore>(writes)));using var host=server.CreateClient();
-        var (id,device)=await DeadlineTests.StartShared(host);await LockBoth(host,id,device);var intent=delivery.Latest(id);clock.Advance(TimeSpan.FromSeconds(8));writes.FailNext=true;
+        var (id,device)=await DecisionWindowTests.StartShared(host);await LockBoth(host,id,device);var intent=delivery.Latest(id);clock.Advance(TimeSpan.FromSeconds(8));writes.FailNext=true;
         using var callback=server.CreateClient();callback.DefaultRequestHeaders.Authorization=new("Bearer","task-token");
         var response=await callback.PostAsJsonAsync("/internal/wakeups",new WakeupInput(id,intent.Generation,intent.Phase,intent.WindowRevision));Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable,response.StatusCode);
         var saved=await host.GetFromJsonAsync<JsonElement>($"/api/sessions/{id}");Assert.Equal(0,saved.GetProperty("phase").GetInt32());Assert.True(saved.GetProperty("paused").GetBoolean());
@@ -91,10 +91,10 @@ public sealed class ProgressionTests
     [InlineData(true)]
     public async Task Trusted_presentation_callback_coldstart_advances_but_ordinary_restart_pauses(bool trusted)
     {
-        var clock=new DeadlineTests.ControlledClock();var delivery=new CapturedDelivery();string id;ScheduledWakeup intent;
+        var clock=new DecisionWindowTests.ControlledClock();var delivery=new CapturedDelivery();string id;ScheduledWakeup intent;
         await using(var server=Server(clock,delivery,true))
         {
-            using var host=server.CreateClient();var started=await DeadlineTests.StartShared(host);id=started.Id;await LockBoth(host,id,started.Device);intent=delivery.Latest(id);
+            using var host=server.CreateClient();var started=await DecisionWindowTests.StartShared(host);id=started.Id;await LockBoth(host,id,started.Device);intent=delivery.Latest(id);
         }
         clock.Advance(TimeSpan.FromSeconds(8));await using var restarted=Server(clock,delivery,true);using var client=restarted.CreateClient();
         if(trusted)client.DefaultRequestHeaders.Authorization=new("Bearer","task-token");
@@ -102,21 +102,22 @@ public sealed class ProgressionTests
         Assert.Equal(trusted?1:0,recovered.GetProperty("phase").GetInt32());Assert.Equal(!trusted,recovered.GetProperty("paused").GetBoolean());
     }
     [Fact]
-    public async Task Decision_callback_coldstart_closes_only_one_overdue_window_and_pauses()
+    public async Task Decision_window_schedules_no_wakeup_and_a_stray_callback_after_restart_leaves_it_open()
     {
-        var clock=new DeadlineTests.ControlledClock();var delivery=new CapturedDelivery();string id;ScheduledWakeup intent;
+        var clock=new DecisionWindowTests.ControlledClock();var delivery=new CapturedDelivery();string id;
         await using(var server=Server(clock,delivery,true))
         {
-            using var host=server.CreateClient();var started=await DeadlineTests.StartShared(host);id=started.Id;intent=delivery.Latest(id);
+            using var host=server.CreateClient();id=(await DecisionWindowTests.StartShared(host)).Id;
+            Assert.Throws<KeyNotFoundException>(()=>delivery.Latest(id));
         }
         clock.Advance(TimeSpan.FromDays(3));await using var restarted=Server(clock,delivery,true);using var callback=restarted.CreateClient();callback.DefaultRequestHeaders.Authorization=new("Bearer","task-token");
-        var state=await Send(callback,intent);Assert.Equal(5,state.GetProperty("leaderLap").GetInt32());Assert.True(state.GetProperty("paused").GetBoolean());
-        Assert.Equal(state.GetProperty("revision").GetInt64(),(await Send(callback,intent)).GetProperty("revision").GetInt64());
+        var state=await Send(callback,new ScheduledWakeup(id,Guid.NewGuid().ToString(),"decision",0,1,clock.GetUtcNow()));
+        Assert.Equal(0,state.GetProperty("phase").GetInt32());Assert.Equal("awaiting-decisions",state.GetProperty("lifecycle").GetString());
     }
     [Fact]
     public async Task Player_identity_cannot_deliver_internal_wakeups_or_sweep()
     {
-        await using var server=Server(new DeadlineTests.ControlledClock());using var player=server.CreateClient();
+        await using var server=Server(new DecisionWindowTests.ControlledClock());using var player=server.CreateClient();
         player.DefaultRequestHeaders.Authorization=new("Bearer",await LobbyTests.Identity(false));
         Assert.Equal(System.Net.HttpStatusCode.Forbidden,(await player.PostAsJsonAsync("/internal/wakeups",new{sessionId="unknown",generation=Guid.NewGuid().ToString(),phase=0,windowRevision=1})).StatusCode);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden,(await player.PostAsJsonAsync("/internal/wakeups/sweep",new{})).StatusCode);
@@ -124,8 +125,8 @@ public sealed class ProgressionTests
     [Fact]
     public async Task Disconnected_display_does_not_own_bounded_presentation_and_host_can_continue_exactly_once()
     {
-        var clock=new DeadlineTests.ControlledClock();await using var server=Server(clock);using var host=server.CreateClient();
-        var (id,device)=await DeadlineTests.StartShared(host);
+        var clock=new DecisionWindowTests.ControlledClock();await using var server=Server(clock);using var host=server.CreateClient();
+        var (id,device)=await DecisionWindowTests.StartShared(host);
         await LockBoth(host,id,device);
         var result=await host.GetFromJsonAsync<JsonElement>($"/api/sessions/{id}");
         Assert.Equal("phase-result",result.GetProperty("lifecycle").GetString());Assert.Equal(0,result.GetProperty("phase").GetInt32());

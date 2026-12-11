@@ -1,9 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 test('account host and guest join the same lobby, claim separate constructors and host starts frozen grid',async({page,browser})=>{
- await page.goto('/shared/new');await expect(page.getByRole('heading',{name:'Create household lobby'})).toBeVisible();
+ await page.goto('/shared/new');await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
  await page.getByLabel('Your name').fill('Alex');await page.getByLabel('Email').fill('host-'+Date.now()+'@example.test');await page.getByLabel('Password').fill('Local-test-password-123');await page.getByRole('button',{name:'Create account'}).click();
- await expect(page.getByText('Signed in as Alex')).toBeVisible();await page.getByRole('button',{name:'Create lobby',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Create household lobby',exact:true})).toBeVisible();await expect(page.getByText('Signed in as Alex')).toBeVisible();await page.getByRole('button',{name:'Create lobby',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Household lobby'})).toBeVisible();await page.getByRole('button',{name:'Claim McLaren',exact:true}).click();
  const join=await page.getByRole('link',{name:'Join link'}).getAttribute('href');const guestContext=await browser.newContext();const guest=await guestContext.newPage();await guest.goto(join!);await guest.getByLabel('Your name').fill('Sam');await guest.getByRole('button',{name:'Join as guest'}).click();
  await expect(guest.getByRole('heading',{name:'Household lobby'})).toBeVisible();await expect(guest.getByRole('button',{name:'Claim McLaren',exact:true})).toBeDisabled();await guest.getByRole('button',{name:'Claim Ferrari',exact:true}).click();
@@ -27,7 +27,7 @@ test('account host and guest join the same lobby, claim separate constructors an
  await guest.getByRole('button',{name:'Approve Plan',exact:true}).click();await guest.getByRole('button',{name:'Confirm plan',exact:true}).click();
  await expect(guest.getByText('Waiting for other teams…',{exact:true})).toBeVisible();await expect(display.getByLabel('Team readiness')).toContainText('Team 01: Deciding');await expect(display.getByLabel('Team readiness')).toContainText('Team 02: Locked');await expect(display.getByText('Finish confirmed',{exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Approve Plan',exact:true}).click();await page.getByRole('button',{name:'Confirm plan',exact:true}).click();
- await expect(display.getByText('Finish confirmed',{exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Your team final results',exact:true})).toBeVisible();await expect(guest.getByRole('heading',{name:'Your team final results',exact:true})).toBeVisible();await expect(display.locator('app-timing-tower tbody tr')).toHaveCount(22);await expect(display.getByRole('button',{name:'Replay feedback',exact:true})).toBeVisible();await display.getByRole('button',{name:'Replay feedback',exact:true}).click();await display.getByRole('button',{name:'Skip playback',exact:true}).click();await expect(display.getByText('Lap 6 / 6',{exact:true})).toBeVisible();await display.screenshot({path:'../../.tools/reports/gallery/household-finish-1920.png'});
+ await expect(display.getByText('Finish confirmed',{exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Your team final results',exact:true})).toBeVisible();await expect(guest.getByRole('heading',{name:'Your team final results',exact:true})).toBeVisible();await expect(display.locator('app-timing-tower tbody tr')).toHaveCount(22);await expect(display.getByRole('button',{name:'Replay feedback',exact:true})).toBeVisible();await display.getByRole('button',{name:'Replay feedback',exact:true}).click();await expect(display.getByRole('button',{name:'Replay feedback',exact:true})).toBeVisible();await expect(display.getByText('Lap 6 / 6',{exact:true})).toBeVisible();await display.screenshot({path:'../../.tools/reports/gallery/household-finish-1920.png'});
  await hostAdmin.close();await display.close();await guestContext.close();
 });
 
