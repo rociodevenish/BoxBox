@@ -88,7 +88,8 @@ public sealed class AwaitingStatus(SessionCoordinator sessions,CampaignCoordinat
  }
 }
 
-public sealed class AwaitingSweep(AwaitingStatus awaiting,IConfiguration configuration):BackgroundService
+/// <remarks>Resolves <see cref="AwaitingStatus"/> per tick, not at startup, so the host starts before the session store can connect.</remarks>
+public sealed class AwaitingSweep(IServiceProvider services,IConfiguration configuration,ILogger<AwaitingSweep> logger):BackgroundService
 {
  protected override async Task ExecuteAsync(CancellationToken stoppingToken)
  {
@@ -96,7 +97,8 @@ public sealed class AwaitingSweep(AwaitingStatus awaiting,IConfiguration configu
   while(!stoppingToken.IsCancellationRequested)
   {
    try{await Task.Delay(interval,stoppingToken);}catch(OperationCanceledException){return;}
-   await awaiting.PublishChanged();
+   try{await services.GetRequiredService<AwaitingStatus>().PublishChanged();}
+   catch(Exception exception){logger.LogWarning(exception,"AwaitingSweep tick failed.");}
   }
  }
 }

@@ -32,7 +32,8 @@ public sealed class PlaybackReveal(SessionCoordinator sessions,TimeProvider cloc
  }
 }
 
-public sealed class PlaybackRevealSweep(PlaybackReveal reveal,IConfiguration configuration):BackgroundService
+/// <remarks>Resolves <see cref="PlaybackReveal"/> per tick, not at startup, so the host starts before the session store can connect.</remarks>
+public sealed class PlaybackRevealSweep(IServiceProvider services,IConfiguration configuration,ILogger<PlaybackRevealSweep> logger):BackgroundService
 {
  protected override async Task ExecuteAsync(CancellationToken stoppingToken)
  {
@@ -40,7 +41,8 @@ public sealed class PlaybackRevealSweep(PlaybackReveal reveal,IConfiguration con
   while(!stoppingToken.IsCancellationRequested)
   {
    try{await Task.Delay(interval,stoppingToken);}catch(OperationCanceledException){return;}
-   await reveal.PublishEnded();
+   try{await services.GetRequiredService<PlaybackReveal>().PublishEnded();}
+   catch(Exception exception){logger.LogWarning(exception,"PlaybackRevealSweep tick failed.");}
   }
  }
 }
