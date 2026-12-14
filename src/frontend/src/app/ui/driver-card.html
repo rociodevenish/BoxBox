@@ -31,6 +31,7 @@
       >{{driver().priceLabel}}</span
     >}
     <div class="identity">
+      @if(driver().number!==undefined){<span class="race-number"><span class="sr-only">Car number </span>{{driver().number}}</span>}
       <span class="first-name">{{driver().firstName}}</span>
       <h2>{{driver().surname}}</h2>
       <span class="role">Driver</span>

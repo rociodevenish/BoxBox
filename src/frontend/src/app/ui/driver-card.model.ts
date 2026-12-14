@@ -28,6 +28,7 @@ export interface DriverCardViewModel {
   readonly priceLabel?: string;
   readonly referenceRole?: string;
   readonly effectScope?: string;
+  readonly number?: number;
 }
 export const driverAttributeGroups: readonly DriverAttributeGroup[] = [
   "Pace",
@@ -37,13 +38,13 @@ export const driverAttributeGroups: readonly DriverAttributeGroup[] = [
   "Technical",
 ];
 /** A card that shows who the driver is and nothing private. */
-export function identityCard(id: string, name: string, portraitUrl: string | null, position?: string): DriverCardViewModel {
+export function identityCard(id: string, name: string, portraitUrl: string | null, position?: string, number?: number): DriverCardViewModel {
   const names = name.trim().split(/\s+/);
   return {
     id, firstName: names.slice(0, -1).join(" "), surname: names.at(-1) ?? name,
     portrait: portraitUrl ? { url: portraitUrl, position } : null, ownership: null,
     attributes: { Pace: null, Racecraft: null, Tyres: null, Consistency: null, Technical: null },
-    details: [], preferences: [],
+    details: [], preferences: [], number,
   };
 }
 export function driverName(driver: DriverCardViewModel): string {

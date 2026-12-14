@@ -9,6 +9,8 @@ export abstract class TeamDock<T> {
  readonly sessionId=input.required<string>();readonly teamId=input.required<string>();readonly device=input.required<string>();readonly user=input.required<User>();
  /** Public session revision; any lock or window change moves it. */
  readonly revision=input(-1);
+ /** Race numbers by entry id. */
+ readonly numbers=input<ReadonlyMap<string,number>>(new Map());
  readonly team=signal<T|null>(null);readonly busy=signal(false);readonly error=signal('');
  protected abstract readonly unavailable:string;
  protected abstract path():string;

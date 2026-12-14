@@ -11,7 +11,7 @@ import type {PublicClassification,PublicGap,TyreCompound} from '../ui/timing/pub
 import {PhaseResultCard,type ResultRow} from '../ui/phase-result-card';
 import {ContentCardViewModel,PersonnelPresentation,FrozenDriver,CardImage,personnelCard,imageUrl,attributeLabel,legacyCircuitImage,circuitCountry} from '../ui/content-card.model';
 import portraits from '../../../public/portraits/manifest.json';
-import {Component,ElementRef,effect,signal,untracked,viewChild} from '@angular/core';
+import {Component,ElementRef,computed,effect,signal,untracked,viewChild} from '@angular/core';
 import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
 import {HubConnection,HubConnectionBuilder} from '@microsoft/signalr';
@@ -19,7 +19,9 @@ import type {ConstructorClaim,ConstructorLobby,LobbyPlayer} from '../shared/cons
 interface Event {image?:CardImage;eventId:string;order:number;trackId:string;trackName:string;trackSlug:string;eventName?:string;weekendStart?:string;weekendEnd?:string;summary?:string}
 interface CreditEntry {commandId:string;credits:number;reason:string;personId:string|null;version:string|null;eventId:string|null}
 interface EconomyTeam {personnelNames:Record<string,string>;teamId:string;balance:number;configuration:{version:string;creditsPerEvent:number};ledger:CreditEntry[]}
-interface Team {teamId:string;constructorName:string;drivers:{personId:string;name:string;slug:string}[]}
+interface Team {teamId:string;constructorName:string;colour?:string;drivers:{personId:string;entryId:string;name:string;slug:string;code?:string;number?:number}[]}
+/** A car's authored on-screen identity; the colour is the constructor's. */
+interface CarIdentity {code:string;number?:number;colour:string}
 interface Standing {id:string;position:number;points:number}
 interface Weather {rainIntensity:number;wetness:number}
 interface CircuitBrief {sessionId:string;circuit:{name:string;demands:Record<string,number>};weather?:Weather|null;laps?:number}
@@ -33,11 +35,11 @@ interface Awaiting {sessionId:string;revision:number;stage:string;waitingOn:stri
 export interface PitWall {round:number;country:string;circuit:string;image:string|null;mode:'Paddock'|'Live'|'Result';step:number;detail:string;now:string;traits:string[];between?:SeasonRound[]}
 /** One stop on the between-rounds calendar: a finished or coming round, or the Develop break between them. */
 export interface SeasonRound {label:string;country:string;state:'done'|'develop'|'to-come'}
+const noTeamColour='var(--color-border)';
 export const weekendSteps=['Prep','Q1','Q2','Q3','Tyres','Grid','Race','Result'];
 const referenceAnchorOf=(hash:string)=>/^#(campaign-(calendar|standings|credits|settings)|report-.+)$/.test(hash)?hash.substring(1):'';
 // Weekends without a weather model run dry, so a missing snapshot means dry rather than unknown.
 const weatherLabel=(weather?:Weather|null)=>!weather?'Dry':weather.wetness>.25?'Wet track':weather.rainIntensity>0?'Rain':'Dry';
-const driverCode=(name:string)=>name.trim().split(' ').slice(-1)[0].slice(0,3).toUpperCase();
 interface Result {eventId:string;result:{hash:string;classification:{personId:string;position:number;status:string;laps:number;eligible:boolean}[]};awards:{personId:string;points:number}[]}
 interface PersonnelCard {presentation?:PersonnelPresentation;id:string;name:string;role:string;price:number;effectLabel:string;attributes:Record<string,number>|null;driver?:FrozenDriver}
 interface AcquisitionTeam {advice:{version:string;personId:string;reason:string}|null;teamId:string;revision:number;balance:number;startingCredit:number;minimumCarReserve:number;slot:string|null;activeTeamId:string|null;poolVersion:string;priceVersion:string;offers:PersonnelCard[];hires:{slot:string;personId:string}[];ledger:{commandId:string;credits:number;reason:string;personId:string|null}[];requiredSlots:string[];roster:PersonnelCard[];scoutTokens:number;scoutUnavailable:string|null;cursor:number;totalPicks:number;drawCount:number;completionReserve:number;remainingSlots:string[];rosterReady:boolean;hireOptions:{personId:string;canHire:boolean;reserveAfterHire:number;unavailable:string|null}[];reserveVersion:string;constructionMapping:{version:string;sourceVersion:string;minimumBudgetUnits:number;creditsPerBudgetUnit:number}}
@@ -147,7 +149,7 @@ export class CampaignPage {
  async setPaused(paused:boolean){const race=this.raceProgress()??this.qualifyingProgress();if(race)await this.run(async()=>{await this.request('/api/lobbies/'+race.sessionId+(paused?'/pause':'/resume'),{});});}
  safetyCarActive(){const race=this.raceProgress();return !!race&&(!!race.safetyCar||!!race.weatherReaction?.safetyCarActive);}
  raceTower():PublicClassification|null{const race=this.raceProgress(),rows=this.raceShown()??race?.classification;if(!race||!rows?.length)return null;
-  return {phase:race.phase+1,leaderLap:race.leaderLap,totalLaps:race.totalLaps,gapReference:'ahead',compact:true,rows:rows.map(car=>({position:car.position,driver:{id:car.driverId,code:driverCode(car.name),name:car.name,team:{name:this.teamName(car.teamId),accent:'#ff685b'}},gap:car.gapToAhead,compound:car.compound,tyreAge:car.tyreAge,completedLaps:car.completedLaps,eligibleAtFinish:car.eligibleAtFinish,completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap,stopStatus:car.pitState==='in-pit-lane'?'in-pit-lane':'on-track'}))};}
+  return {phase:race.phase+1,leaderLap:race.leaderLap,totalLaps:race.totalLaps,gapReference:'ahead',compact:true,rows:rows.map(car=>({position:car.position,driver:{id:car.driverId,code:this.car(car.driverId)?.code??car.name,name:car.name,team:{name:this.teamName(car.teamId),accent:this.car(car.driverId)?.colour??noTeamColour}},gap:car.gapToAhead,compound:car.compound,tyreAge:car.tyreAge,completedLaps:car.completedLaps,eligibleAtFinish:car.eligibleAtFinish,completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap,stopStatus:car.pitState==='in-pit-lane'?'in-pit-lane':'on-track'}))};}
  timelineOwnCars(timeline:PhaseTimeline){if(this.tv)return [];const own=this.controlledTeams();return (timeline.result.classification as {entryId:string;teamId:string}[]).filter(row=>own.includes(row.teamId)).map(row=>row.entryId);}
  ownCars(){const own=this.controlledTeams();return (this.raceProgress()?.classification??[]).filter(car=>own.includes(car.teamId)).map(car=>car.driverId);}
  /** The last resolved window: kept on screen while the next one is open, and its calls arrive once playback ends. */
@@ -155,7 +157,7 @@ export class CampaignPage {
   const qualifying=this.qualifyingProgress(),timeline=qualifying?.timeline??(qualifying?.lifecycle==='awaiting-decisions'?this.keptTimeline():null);if(this.raceProgress()||!qualifying||!timeline||this.endedTimeline()!==timeline.startsAtUtc)return null;
   const names=new Map((qualifying.drivers??[]).map(driver=>[driver.entryId,driver.name])),own=new Set(this.controlledTeams()),order=['Q1','Q2','Q3'];
   const previous=qualifying.results?.find(result=>result.session===order[order.indexOf(timeline.phase)-1])?.ranking;
-  const rows:ResultRow[]=(timeline.result.classification as QualifyingRank[]).map(row=>({position:row.position,entryId:row.entryId,driverName:names.get(row.entryId)??row.entryId,teamName:this.teamName(row.teamId),own:own.has(row.teamId),
+  const rows:ResultRow[]=(timeline.result.classification as QualifyingRank[]).map(row=>({position:row.position,entryId:row.entryId,driverName:names.get(row.entryId)??row.entryId,teamName:this.teamName(row.teamId),own:own.has(row.teamId),code:this.car(row.entryId)?.code,colour:this.car(row.entryId)?.colour,
    detail:row.timeMilliseconds===null?'No time':Math.floor(row.timeMilliseconds/60000)+':'+String(Math.floor(row.timeMilliseconds%60000/1000)).padStart(2,'0')+'.'+String(row.timeMilliseconds%1000).padStart(3,'0'),
    previousPosition:previous?.find(rank=>rank.entryId===row.entryId)?.position??null}));
   return {phase:timeline.phase,rows,calls:timeline.result.revealedCalls.map(call=>({teamName:this.teamName(call.teamId),driverName:names.get(call.entryId)??call.entryId,call:call.call}))};
@@ -164,7 +166,7 @@ export class CampaignPage {
   const qualifying=this.qualifyingProgress();if(this.raceProgress()||qualifying?.lifecycle!=='grid-ready'||!qualifying.grid?.length)return null;
   if(qualifying.timeline&&this.endedTimeline()!==qualifying.timeline.startsAtUtc)return null;
   const names=new Map((qualifying.drivers??[]).map(driver=>[driver.entryId,driver.name])),own=new Set(this.controlledTeams());
-  const row=(rank:QualifyingRank)=>({position:rank.position,entryId:rank.entryId,driverName:names.get(rank.entryId)??rank.entryId,teamName:this.teamName(rank.teamId)});
+  const row=(rank:QualifyingRank)=>({position:rank.position,entryId:rank.entryId,driverName:names.get(rank.entryId)??rank.entryId,teamName:this.teamName(rank.teamId),code:this.car(rank.entryId)?.code,colour:this.car(rank.entryId)?.colour});
   return {pole:row(qualifying.grid.find(rank=>rank.position===1)??qualifying.grid[0]),own:qualifying.grid.filter(rank=>own.has(rank.teamId)).map(row)};
  }
  classificationView(){
@@ -173,7 +175,7 @@ export class CampaignPage {
   const result=season.results.find(report=>report.eventId===season.calendar[season.eventIndex]?.eventId);if(!result?.result.classification.length)return null;
   const teamOf=new Map(season.teams.flatMap(team=>team.drivers.map(driver=>[driver.personId,team.teamId] as const))),own=new Set(this.controlledTeams()),cars=new Map((race?.classification??[]).map(car=>[car.position,car]));
   const rows=[...result.result.classification].sort((a,b)=>a.position-b.position).map(entry=>{const car=cars.get(entry.position),teamId=teamOf.get(entry.personId)??'';
-   return {position:entry.position,personId:entry.personId,driverName:this.driverName(entry.personId),teamName:this.teamName(teamId),own:own.has(teamId),points:this.awarded(result,entry.personId),fastest:!!car?.isFastestLap,
+   return {position:entry.position,personId:entry.personId,driverName:this.driverName(entry.personId),teamName:this.teamName(teamId),own:own.has(teamId),code:this.car(entry.personId)?.code,colour:this.car(entry.personId)?.colour,points:this.awarded(result,entry.personId),fastest:!!car?.isFastestLap,
     strategy:car?car.completedPitStops+(car.completedPitStops===1?' stop':' stops')+' · '+car.compound:''};});
   const earlier=season.results.filter(report=>report.eventId!==result.eventId),before=earlier.length?this.constructorOrder(earlier):null;
   const constructors=season.standings.constructors.map(standing=>{const was=before?.get(standing.id);return {teamId:standing.id,teamName:this.teamName(standing.id),position:standing.position,points:standing.points,own:own.has(standing.id),movement:was===undefined||was===standing.position?'–':was>standing.position?'up '+(was-standing.position):'down '+(standing.position-was)};});
@@ -318,6 +320,14 @@ export class CampaignPage {
  creditBalance(index:number){return this.economy()!.ledger.slice(0,index+1).reduce((balance,entry)=>balance+entry.credits,0);}
  driverName(id:string){return this.campaign()?.teams.flatMap(t=>t.drivers).find(d=>d.personId===id)?.name??id;}
  teamName(id:string){return this.campaign()?.teams.find(t=>t.teamId===id)?.constructorName??id;}
+ teamColour(id:string){return this.campaign()?.teams.find(t=>t.teamId===id)?.colour??noTeamColour;}
+ private readonly identities=computed(()=>{const cars=new Map<string,CarIdentity>();
+  for(const team of this.campaign()?.teams??[])for(const driver of team.drivers){const car={code:driver.code??driver.name,number:driver.number,colour:team.colour??noTeamColour};cars.set(driver.entryId,car);cars.set(driver.personId,car);}
+  return cars;});
+ /** Looks a car up by entry id or by the driver's person id. */
+ car(id:string){return this.identities().get(id);}
+ /** Race numbers by entry id, for the dock driver cards. */
+ readonly numbers=computed(()=>new Map([...this.identities()].flatMap(([id,car])=>car.number===undefined?[]:[[id,car.number] as const])));
  awarded(result:Result,id:string){return result.awards.find(a=>a.personId===id)?.points??0;}
  reportName(id:string){return this.campaign()?.calendar.find(e=>e.eventId===id)?.trackName??id;}
  hasReport(id:string){return this.campaign()?.results.some(r=>r.eventId===id);}
