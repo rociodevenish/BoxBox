@@ -41,7 +41,6 @@ test('Several players lock qualifying calls in the dock and see them revealed af
   const hostDock=dockOf(page);await expect(hostDock.getByRole('listitem')).toHaveCount(2);
   const firstCar=hostDock.getByRole('listitem').first();await expect(firstCar.getByRole('radio')).toHaveCount(3);
   await expect(firstCar.getByRole('article',{name:/ — identity driver card$/})).toBeVisible();
-  // Each card carries the driver's race number.
   await expect(firstCar.getByRole('article',{name:'Lando Norris — identity driver card',exact:true}).locator('.race-number')).toHaveText('Car number 1');
   await expect(hostDock.getByRole('listitem').nth(1).locator('.race-number')).toHaveText('Car number 81');
   await expect(firstCar.locator('.range').first()).toHaveText(/^P\d+–P\d+ · likely P\d+$/);await expect(firstCar.locator('.risk').first()).toHaveText(/^\d+% mistake risk$/);
@@ -78,7 +77,6 @@ test('Several players lock qualifying calls in the dock and see them revealed af
   }
   const result=page.getByRole('region',{name:'Q1 result',exact:true});
   await expect(result.getByRole('list',{name:'Your position changes',exact:true}).getByRole('listitem')).toHaveCount(2);
-  // Each classified car shows its driver code beside its team colour.
   const norris=result.getByRole('list',{name:'Classification',exact:true}).getByRole('listitem').filter({hasText:'Lando Norris'});
   await expect(norris.locator('.code')).toHaveText('NOR');await expect(norris).toContainText('McLaren');
   expect(await norris.evaluate(row=>getComputedStyle(row).borderLeftColor)).toBe('rgb(255, 128, 0)');
