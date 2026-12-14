@@ -36,6 +36,9 @@ test('TV view shows the shared Pit Wall beside a host and a player without the p
   for(const device of [page,ferrari,tv])await expect(headline(device)).toHaveText('Waiting on McLaren and Ferrari');
   const board=tv.getByRole('region',{name:'Event overview',exact:true});await expect(board.getByRole('heading',{name:'Paddock board',exact:true})).toBeVisible();await expect(board.getByRole('article')).toHaveCount(11);
   await expect(board.getByRole('article',{name:'McLaren lobby status',exact:true})).toContainText('TV host');
+  const mclaren=board.getByRole('article',{name:'McLaren lobby status',exact:true});
+  await expect(mclaren.locator('.race-number')).toHaveText(['Car number 1','Car number 81']);
+  expect(await mclaren.evaluate(team=>getComputedStyle(team).borderLeftColor)).toBe('rgb(255, 128, 0)');
   await expect(tv.getByRole('region',{name:"Constructors' standings",exact:true})).toBeVisible();
   await expect(page.locator('.own-team').first()).toBeVisible();
   await neutral(tv);

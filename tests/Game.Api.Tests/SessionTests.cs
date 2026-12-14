@@ -76,7 +76,7 @@ public sealed class SessionTests
   Assert.True(BrowserReplay.Verify(recorded).Matches);
   var expected=new RaceEngine(recorded.Replay.Configuration,recorded.Replay.Drivers,recorded.Replay.Seed).ResolvePhase(complete);
   Assert.Equal(expected.Time,result.GetProperty("raceTime").GetDouble());Assert.Equal(expected.Classification.Select(row=>row.DriverId),result.GetProperty("classification").EnumerateArray().Select(row=>row.GetProperty("driverId").GetString()));
-  foreach(var car in result.GetProperty("classification").EnumerateArray()) Assert.Equal(new[]{"driverId","name","teamId","position","completedLaps","progress","gapToLeader","gapToAhead","compound","tyreAge","pitState","eligibleAtFinish","recentLapTimes","completedPitStops","isFastestLap"},car.EnumerateObject().Select(field=>field.Name));
+  foreach(var car in result.GetProperty("classification").EnumerateArray()) Assert.Equal(new[]{"driverId","name","teamId","position","completedLaps","progress","gapToLeader","gapToAhead","compound","tyreAge","pitState","eligibleAtFinish","recentLapTimes","completedPitStops","isFastestLap","colour"},car.EnumerateObject().Select(field=>field.Name));
   Assert.NotEmpty(result.GetProperty("events").EnumerateArray());
   foreach(var item in result.GetProperty("events").EnumerateArray()) Assert.Equal(new[]{"id","kind","time","lap","driverId","otherDriverId","compound"},item.EnumerateObject().Select(field=>field.Name));
  }

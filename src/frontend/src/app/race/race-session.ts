@@ -42,6 +42,9 @@ export interface PublicState {
         recentLapTimes: {lap:number;seconds:number}[];
         completedPitStops:number;
         isFastestLap:boolean;
+        code?:string;
+        number?:number;
+        colour?:string;
     }[];
     events: {
         id: string;
