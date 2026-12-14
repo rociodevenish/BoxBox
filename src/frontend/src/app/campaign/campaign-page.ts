@@ -16,6 +16,7 @@ import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
 import {HubConnection,HubConnectionBuilder} from '@microsoft/signalr';
 import type {ConstructorClaim,ConstructorLobby,LobbyPlayer} from '../shared/constructor-claim';
+import {noTeamColour} from '../race/public-car';
 interface Event {image?:CardImage;eventId:string;order:number;trackId:string;trackName:string;trackSlug:string;eventName?:string;weekendStart?:string;weekendEnd?:string;summary?:string}
 interface CreditEntry {commandId:string;credits:number;reason:string;personId:string|null;version:string|null;eventId:string|null}
 interface EconomyTeam {personnelNames:Record<string,string>;teamId:string;balance:number;configuration:{version:string;creditsPerEvent:number};ledger:CreditEntry[]}
@@ -35,7 +36,6 @@ interface Awaiting {sessionId:string;revision:number;stage:string;waitingOn:stri
 export interface PitWall {round:number;country:string;circuit:string;image:string|null;mode:'Paddock'|'Live'|'Result';step:number;detail:string;now:string;traits:string[];between?:SeasonRound[]}
 /** One stop on the between-rounds calendar: a finished or coming round, or the Develop break between them. */
 export interface SeasonRound {label:string;country:string;state:'done'|'develop'|'to-come'}
-const noTeamColour='var(--color-border)';
 export const weekendSteps=['Prep','Q1','Q2','Q3','Tyres','Grid','Race','Result'];
 const referenceAnchorOf=(hash:string)=>/^#(campaign-(calendar|standings|credits|settings)|report-.+)$/.test(hash)?hash.substring(1):'';
 // Weekends without a weather model run dry, so a missing snapshot means dry rather than unknown.
