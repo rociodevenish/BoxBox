@@ -2,6 +2,7 @@ import {UserNavigation} from '../ui/user-navigation';
 import {apiUrl} from '../api-url';
 import { Component, effect, signal } from '@angular/core';
 import {raceDriverCard} from './race-driver-card';
+import {entryName,timingDriver} from './public-car';
 import { commandId } from './command-id';
 import { RaceSession, PublicState } from './race-session';
 import { PublicClassification } from '../ui/timing/public-classification.model';
@@ -97,8 +98,9 @@ export class RacePage extends RaceSession {
         return {id:reaction.identity,kind:'weather',lap:state.leaderLap,driverName:'Circuit',portraitUrl:null,compound:null,
             summary:'Observed '+reaction.band+' band at '+reaction.time.toFixed(1)+'s · track wetness '+(reaction.observed.wetness*100).toFixed(0)+'%. Both-car tyre decisions are open.'+(reaction.safetyCarActive?' Combined with Safety Car control: Conserve and Neutral; committed stops and the existing deadline continue.':''),minimalist:true};
     }
-    private identity(id:string){const opening=this.publicState()?.opening?.cars.find(car=>car.entryId===id);if(opening)return opening;const known=this.publicState()?.classification.find(car=>car.driverId===id);return known?{name:this.driverName(id),slug:'',teamId:known.teamId}:undefined;}
-    private driverName(id:string){return this.publicState()?.opening?this.publicState()?.classification.find(car=>car.driverId===id)?.name??'Driver '+Number(id.slice(-2)):'Driver '+Number(id.slice(-2));}
+    private identity(id:string){const state=this.publicState(),opening=state?.opening?.cars.find(car=>car.entryId===id),known=state?.classification.find(car=>car.driverId===id);const teamId=opening?.teamId??known?.teamId;if(!teamId)return undefined;
+        return {name:opening?.name??this.driverName(id),slug:opening?.slug??'',image:opening?.image,teamName:this.teamName(teamId),colour:known?.colour,number:known?.number};}
+    private driverName(id:string){return this.publicState()?.opening?this.publicState()?.classification.find(car=>car.driverId===id)?.name??entryName(id):entryName(id);}
     private eventModel(event: PublicState['events'][number]): PublicRaceEvent {
         const name = this.driverName(event.driverId);
         const other = event.otherDriverId ? this.driverName(event.otherDriverId) : '';
@@ -121,5 +123,5 @@ export class RacePage extends RaceSession {
     submitPlan(plan: TeamPlan) { if (!this.editable())
         return; this.choices.set(plan.cars.map(car => ({ driverId: car.id, pace: car.instruction.pace, pit: car.instruction.stop === 'Pit' ? 'Pit' : 'StayOut', compound: car.instruction.compound, battle: car.instruction.battle }))); void this.submit(); }
     nearbyClassification(id:string): PublicClassification { const classification=this.classification('ahead',this.publicState()!);const index=classification.rows.findIndex(row=>row.driver.id===id);return {...classification,rows:index<0?[]:classification.rows.slice(Math.max(0,index-2),index+3)}; }
-    classification(reference=this.gapReference(), state=this.presentedState() ?? this.publicState()!): PublicClassification { return { phase: (state.presentation?.resolvedPhase ?? state.phase) + 1, leaderLap: state.leaderLap, totalLaps: state.totalLaps, gapReference: reference, compact: true, rows: state.classification.map(car => ({ position: car.position, driver: { id: car.driverId, code: state.opening ? car.name.trim().split(' ').slice(-1)[0].slice(0,3).toUpperCase() : car.driverId.slice(-2), name: state.opening?car.name:'Driver '+Number(car.driverId.slice(-2)), team: { name: car.teamId, accent: '#ff685b' } }, gap: reference === 'leader' ? car.gapToLeader : car.gapToAhead, compound: car.compound, tyreAge: car.tyreAge, completedLaps: car.completedLaps, eligibleAtFinish: car.eligibleAtFinish, completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap, stopStatus: car.pitState === 'retired' ? 'retired' : car.pitState === 'in-pit-lane' ? 'in-pit-lane' : (car.observedDamageSecondsPerLap ?? 0)>0 ? 'damaged' : 'on-track' })) }; }
+    classification(reference=this.gapReference(), state=this.presentedState() ?? this.publicState()!): PublicClassification { return { phase: (state.presentation?.resolvedPhase ?? state.phase) + 1, leaderLap: state.leaderLap, totalLaps: state.totalLaps, gapReference: reference, compact: true, rows: state.classification.map(car => ({ position: car.position, driver: timingDriver(car,this.teamName(car.teamId)), gap: reference === 'leader' ? car.gapToLeader : car.gapToAhead, compound: car.compound, tyreAge: car.tyreAge, completedLaps: car.completedLaps, eligibleAtFinish: car.eligibleAtFinish, completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap, stopStatus: car.pitState === 'retired' ? 'retired' : car.pitState === 'in-pit-lane' ? 'in-pit-lane' : (car.observedDamageSecondsPerLap ?? 0)>0 ? 'damaged' : 'on-track' })) }; }
 }
