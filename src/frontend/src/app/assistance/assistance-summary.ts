@@ -1,5 +1,6 @@
 import {Component,input,output} from '@angular/core';
 import type {TeamAssistance} from './assistance.model';
+import {entryName} from '../race/public-car';
 @Component({selector:'app-assistance-summary',template:`
  @if(assistance();as help){<section class="assistance" aria-label="Player assistance">
  <h2>{{help.helpLevel}} help</h2>
@@ -16,6 +17,5 @@ import type {TeamAssistance} from './assistance.model';
  `,styles:[`.assistance{padding:16px;margin:16px 0;border:1px solid var(--color-border);border-radius:var(--radius-panel);background:var(--color-surface)}h2,h3,h4{margin:0 0 8px}.suggestion{padding:12px 0;border-top:1px solid var(--color-border)}p,li{line-height:1.5;overflow-wrap:anywhere}.plan{font-weight:700}.freshness,.uncertainty{color:var(--color-text-muted)}button{width:100%;min-height:44px}`]})
 export class AssistanceSummary {
  readonly driverNames=input<Readonly<Record<string,string>>>({});readonly showAction=input(true);readonly assistance=input<TeamAssistance>();readonly editable=input(false);readonly usePlan=output<void>();
- name(id:string){return this.driverNames()[id]??'Driver '+this.number(id);}
- number(id:string){return Number(id.slice(-2));}
+ name(id:string){return this.driverNames()[id]??entryName(id);}
 }

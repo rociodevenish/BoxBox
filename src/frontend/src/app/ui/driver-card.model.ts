@@ -47,6 +47,10 @@ export function identityCard(id: string, name: string, portraitUrl: string | nul
     details: [], preferences: [], number,
   };
 }
+/** A driver's name led by the race number, when the driver has one. */
+export function numberedName(name: string, number?: number): string {
+  return number === undefined ? name : "#" + number + " " + name;
+}
 export function driverName(driver: DriverCardViewModel): string {
   return `${driver.firstName} ${driver.surname}`;
 }

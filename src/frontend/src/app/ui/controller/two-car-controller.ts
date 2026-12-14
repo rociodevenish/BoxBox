@@ -1,6 +1,6 @@
 import {AssistanceSummary} from '../../assistance/assistance-summary';
 import {DriverCard} from '../driver-card';
-import {DriverCardViewModel} from '../driver-card.model';
+import {DriverCardViewModel,numberedName} from '../driver-card.model';
 import {TimingTower} from '../timing/timing-tower';
 import {
   Component,
@@ -40,7 +40,7 @@ export class TwoCarController {
   analyzeDriver(id:string){const driver=this.model().cars.flatMap(car=>car.nearbyDrivers??[]).find(card=>card.id===id);if(driver){this.analyzedDriver.set(driver);this.analysis().nativeElement.showModal();}}
   lapTime(seconds:number){const ms=Math.round(seconds*1000);return Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(3).padStart(6,'0');}
   readonly model = input.required<PrivateControllerViewModel>();
-  assistanceNames(){return Object.fromEntries(this.model().cars.map(car=>[car.id,car.name]));}
+  assistanceNames(){return Object.fromEntries(this.model().cars.map(car=>[car.id,numberedName(car.name,car.card?.number)]));}
   readonly submitPlan = output<TeamPlan>();
   readonly choices = signal<readonly CarInstruction[]>([]);
   readonly confirmation =

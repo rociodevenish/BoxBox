@@ -9,6 +9,8 @@ import {PublicState} from '../race/race-session';
 import {CompoundBadge} from '../ui/compound-badge';
 import {DriverCard} from '../ui/driver-card';
 import {raceDriverCard} from '../race/race-driver-card';
+import {carName,entryName,timingDriver} from '../race/public-car';
+import {numberedName} from '../ui/driver-card.model';
 interface OpenTeam {
  assistance?:TeamAssistance;
  sessionId:string;teamId:string;phase:number;revision:number;assignmentRevision:number;lifecycle:string;
@@ -20,7 +22,6 @@ interface Lobby {sessionId:string;mode:string;teams:{teamId:string;constructorNa
 @Component({selector:'app-open-display',imports:[TimingTower,CompoundBadge,DriverCard,AssistanceSummary],templateUrl:'./open-display.html',styleUrl:'./open-display.css'})
 export class OpenDisplay {
  readonly id=location.pathname.split('/')[3];readonly lobby=signal<Lobby|null>(null);readonly race=signal<PublicState|null>(null);readonly teams=signal<OpenTeam[]>([]);readonly status=signal('Connecting');readonly error=signal('');
- readonly driverCard=raceDriverCard;
  private hub?:HubConnection;
  constructor(){void this.connect();}
  ngOnDestroy(){const hub=this.hub;this.hub=undefined;void hub?.stop();}
@@ -34,6 +35,10 @@ export class OpenDisplay {
  private fail(error:unknown){this.teams.set([]);this.status.set('Unavailable');this.error.set(error instanceof Error?error.message:'Unable to recover household display.');}
  owner(id:string){const team=this.lobby()?.teams.find(t=>t.teamId===id);return this.lobby()?.players.find(p=>p.playerId===team?.playerId)?.name??'Household player';}
  name(id:string){return this.lobby()?.teams.find(t=>t.teamId===id)?.constructorName??id;}
+ private car(id:string){return this.race()?.classification.find(car=>car.driverId===id);}
+ driverCard(id:string){const car=this.car(id);return raceDriverCard(id,car&&{name:carName(car),slug:'',teamName:this.name(car.teamId),colour:car.colour,number:car.number});}
+ driverLabel(id:string){const car=this.car(id);return car?numberedName(carName(car),car.number):entryName(id);}
+ driverNames(team:OpenTeam){return Object.fromEntries(team.cars.map(car=>[car.driverId,this.driverLabel(car.driverId)]));}
  percent(value:number){return Math.round(value*100)+'%';}
- classification():PublicClassification {const state=this.race()!;return {phase:state.phase+1,leaderLap:state.leaderLap,totalLaps:state.totalLaps,gapReference:'ahead',compact:true,rows:state.classification.map(car=>({position:car.position,driver:{id:car.driverId,code:car.driverId.slice(-2),name:car.name,team:{name:this.name(car.teamId),accent:'#ff685b'}},gap:car.gapToAhead,compound:car.compound,tyreAge:car.tyreAge,completedLaps:car.completedLaps,eligibleAtFinish:car.eligibleAtFinish,completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap,stopStatus:car.pitState==='in-pit-lane'?'in-pit-lane':'on-track'}))};}
+ classification():PublicClassification {const state=this.race()!;return {phase:state.phase+1,leaderLap:state.leaderLap,totalLaps:state.totalLaps,gapReference:'ahead',compact:true,rows:state.classification.map(car=>({position:car.position,driver:timingDriver(car,this.name(car.teamId)),gap:car.gapToAhead,compound:car.compound,tyreAge:car.tyreAge,completedLaps:car.completedLaps,eligibleAtFinish:car.eligibleAtFinish,completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap,stopStatus:car.pitState==='in-pit-lane'?'in-pit-lane':'on-track'}))};}
 }
