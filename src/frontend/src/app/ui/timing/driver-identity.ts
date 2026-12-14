@@ -20,7 +20,6 @@ import { PublicDriverIdentity } from "./public-classification.model";
       padding-left: 10px;
       min-width: 0;
     }
-    .short-name { display: none; }
     strong {
       font-weight: 800;
       letter-spacing: 1px;
@@ -37,7 +36,6 @@ import { PublicDriverIdentity } from "./public-classification.model";
         display: block;
         padding-left: 6px;
       }
-      .short-name { display: block; }
       .full-name {
         display: none;
         font-size: 13px;

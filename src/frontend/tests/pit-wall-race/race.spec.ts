@@ -123,6 +123,10 @@ test('Several players run a campaign race from the Pit Wall dock through a Safet
     const [mclaren,scuderia,neutral]=await Promise.all(devices.map(mine));
     expect(mclaren).toHaveLength(2);expect(scuderia).toHaveLength(2);expect(neutral).toHaveLength(0);
     expect(mclaren.filter(row=>scuderia.includes(row))).toEqual([]);
+    // The TV tower shows each driver's code beside the team colour.
+    const norris=towerOf(tv).locator('tbody tr').filter({hasText:'Lando Norris'}).locator('.identity');
+    await expect(norris.locator('.short-name')).toBeVisible();await expect(norris.locator('.short-name')).toHaveText('NOR');
+    expect(await norris.evaluate(identity=>getComputedStyle(identity).borderLeftColor)).toBe('rgb(255, 128, 0)');
     await tv.screenshot({path:captures+'/s21-07-tv-tower-1920.png',fullPage:true});
     await ferrari.screenshot({path:captures+'/s21-07-race-playback.png',fullPage:true});
    }
