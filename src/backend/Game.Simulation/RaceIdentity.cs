@@ -14,8 +14,10 @@ public static class RaceIdentity
   ["mclaren"]="#FF8000",["ferrari"]="#E8002D",["red-bull-racing"]="#3671C6",["mercedes"]="#27F4D2",["aston-martin"]="#229971",
   ["alpine"]="#FF87BC",["haas"]="#B6BABD",["racing-bulls"]="#6692FF",["williams"]="#64C4FF",["audi"]="#F50537",["cadillac"]="#FFFFFF",
  }.ToImmutableDictionary();
- public static DriverIdentity Driver(string personId)=>Drivers.TryGetValue(personId,out var driver)?driver:throw new ArgumentException($"Unknown driver: {personId}");
- public static string TeamColour(string constructorId)=>TeamColours.TryGetValue(constructorId,out var colour)?colour:throw new ArgumentException($"Unknown constructor: {constructorId}");
+ /// <returns>Null for a person who is not an authored driver.</returns>
+ public static DriverIdentity? Driver(string personId)=>Drivers.GetValueOrDefault(personId);
+ /// <returns>Null for a team that is not one of the authored constructors.</returns>
+ public static string? TeamColour(string constructorId)=>TeamColours.GetValueOrDefault(constructorId);
  private static ImmutableDictionary<string,DriverIdentity> ReadDrivers()
  {
   using var source=JsonDocument.Parse(typeof(RaceIdentity).Assembly.GetManifestResourceStream("weekend.drivers.json")!);

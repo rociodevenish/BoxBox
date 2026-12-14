@@ -15,11 +15,11 @@ public class RaceIdentityTests
             ["HUL"] = 27, ["LAW"] = 30, ["OCO"] = 31, ["LIN"] = 41, ["COL"] = 43, ["HAM"] = 44, ["SAI"] = 55, ["RUS"] = 63,
             ["BOT"] = 77, ["PIA"] = 81, ["BEA"] = 87, ["GIO"] = 99,
         };
-        var drivers = PersonnelCatalog.Open().People.Where(p => p.Driver is not null).Select(p => RaceIdentity.Driver(p.Id)).ToArray();
+        var drivers = PersonnelCatalog.Open().People.Where(p => p.Driver is not null).Select(p => RaceIdentity.Driver(p.Id)!).ToArray();
         Assert.Equal(28, drivers.Length);
         Assert.Equal(approved.OrderBy(p => p.Key), drivers.Select(d => KeyValuePair.Create(d.Code, d.Number)).OrderBy(p => p.Key));
         Assert.Equal(new DriverIdentity("VER", 3), RaceIdentity.Driver("driver-max-verstappen"));
-        Assert.Throws<ArgumentException>(() => RaceIdentity.Driver("driver-unknown"));
+        Assert.Null(RaceIdentity.Driver("staff-manager-01"));
     }
 
     [Fact]
@@ -36,6 +36,6 @@ public class RaceIdentityTests
             Assert.Equal(11, pack.Constructors.Length);
             Assert.All(pack.Constructors, team => Assert.Equal(approved[team.Id], RaceIdentity.TeamColour(team.Id)));
         }
-        Assert.Throws<ArgumentException>(() => RaceIdentity.TeamColour("unknown"));
+        Assert.Null(RaceIdentity.TeamColour("team-1"));
     }
 }

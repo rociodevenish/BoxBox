@@ -101,7 +101,7 @@ public sealed partial class CampaignCoordinator(SessionCoordinator weekends,ICam
         }
     }
     private static CampaignTeam[] Identified(IEnumerable<CampaignTeam> teams)=>teams.Select(team=>team with{Colour=RaceIdentity.TeamColour(team.ConstructorId),
-        Drivers=team.Drivers.Select(driver=>{var identity=RaceIdentity.Driver(driver.PersonId);return driver with{Code=identity.Code,Number=identity.Number};}).ToArray()}).ToArray();
+        Drivers=team.Drivers.Select(driver=>RaceIdentity.Driver(driver.PersonId) is {} identity?driver with{Code=identity.Code,Number=identity.Number}:driver).ToArray()}).ToArray();
     private CampaignSnapshot Project(CampaignRecord record)
     {
         var current=record.Calendar[record.EventIndex];var lobby=weekends.LobbyPublic(current.SessionId);
