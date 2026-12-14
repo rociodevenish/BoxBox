@@ -75,6 +75,7 @@ public sealed partial class SessionCoordinator
  private static void RequireLobbyOpen(Lobby lobby){if(lobby.Lifecycle!="lobby")throw new SessionFault(SessionFailure.Conflict,"Assignments are frozen after the race starts.");}
  private static readonly (string TeamId,string Id,string Name)[] ConstructorCatalogue=[
  ("team-01","mclaren","McLaren"),("team-02","ferrari","Ferrari"),("team-03","red-bull-racing","Red Bull Racing"),("team-04","mercedes","Mercedes"),("team-05","aston-martin","Aston Martin"),("team-06","alpine","Alpine"),("team-07","haas","Haas"),("team-08","racing-bulls","Racing Bulls"),("team-09","williams","Williams"),("team-10","audi","Audi"),("team-11","cadillac","Cadillac")];
+ private static string? TeamColour(string teamId)=>ConstructorCatalogue.Where(t=>t.TeamId==teamId).Select(t=>Game.Simulation.RaceIdentity.TeamColour(t.Id)).FirstOrDefault();
  public LobbySnapshot AddParticipant(string id,AuthIdentity identity,SharedParticipantInput input)
  {
   var name=Name(input?.Name);lock(gate){var lobby=RequireLobby(id);RequireHost(lobby,identity);RequireLobbyOpen(lobby);

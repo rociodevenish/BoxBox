@@ -21,6 +21,9 @@ public sealed class PublicTimingTests
         var route = $"/api/sessions/{created.SessionId}";
         var initial = await client.GetFromJsonAsync<JsonElement>(route);
         Assert.Equal(5, initial.GetProperty("nextDecisionLaps").GetInt32());
+        var mclaren = initial.GetProperty("classification").EnumerateArray().First(row => row.GetProperty("teamId").GetString() == "team-01");
+        Assert.Equal("#FF8000", mclaren.GetProperty("colour").GetString());
+        Assert.False(mclaren.TryGetProperty("code", out _));
         Assert.All(initial.GetProperty("classification").EnumerateArray(), row => {
             Assert.Empty(row.GetProperty("recentLapTimes").EnumerateArray());
             Assert.Equal(0, row.GetProperty("completedPitStops").GetInt32());
