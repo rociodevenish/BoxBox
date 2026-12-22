@@ -19,6 +19,8 @@ public sealed class CampaignDisplayTests
   using var spectator=server.CreateClient();
   var initial=(await spectator.GetFromJsonAsync<CampaignDisplaySnapshot>($"/api/campaigns/{id}/display"))!;
   Assert.Equal("Friday night",initial.CampaignName);Assert.Equal("created",initial.Lifecycle);Assert.Equal(11,initial.Teams.Count);Assert.Equal(2,initial.Calendar.Count);
+  Assert.Equal("#FF8000",initial.Teams[0].Colour);Assert.Equal(("NOR",1),(initial.Teams[0].Drivers[0].Code,initial.Teams[0].Drivers[0].Number));
+  Assert.Equal(22,initial.Teams.SelectMany(t=>t.Drivers).Select(d=>d.Number).Distinct().Count());
   await using var hub=new HubConnectionBuilder().WithUrl("http://localhost/hubs/race",options=>{options.Transports=HttpTransportType.LongPolling;options.HttpMessageHandlerFactory=_=>server.Server.CreateHandler();}).Build();
   await hub.StartAsync();var lobby=await hub.InvokeAsync<LobbySnapshot>("SubscribeLobbyDisplay",session);Assert.Equal(session,lobby.SessionId);
   Assert.Empty((await spectator.GetFromJsonAsync<LobbyPresenceSnapshot>($"/api/lobbies/{session}/presence"))!.Players);

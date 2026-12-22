@@ -154,14 +154,16 @@ public sealed partial class SessionCoordinator(ISessionNotifications notificatio
             var ahead = index == 0 ? new PublicGap("unavailable") : state.Time == 0
                 ? new PublicGap("time", driver.Gap - drivers[ordered[index - 1].DriverId].Gap)
                 : ProjectGap(timing[entry.DriverId].ToAhead);
-            var name=session.OpeningReplay?.Input.Weekends.SelectMany(w=>w.Cars).FirstOrDefault(c=>c.Source.EntryId==entry.DriverId)?.Source.Driver.Name ?? "Driver " + entry.DriverId[^2..];
+            var source=session.OpeningReplay?.Input.Weekends.SelectMany(w=>w.Cars).FirstOrDefault(c=>c.Source.EntryId==entry.DriverId)?.Source.Driver;
+            var name=source?.Name ?? "Driver " + entry.DriverId[^2..];var identity=source is null?null:RaceIdentity.Driver(source.Id);
             return new PublicCar(entry.DriverId, name, driver.Team,
                 index + 1, entry.Laps, entry.Progress, gap, ahead, tyre.Compound.ToString(), tyre.Age,
                 entry.RetirementTime is not null ? "retired" : tyre.InPits ? "in-pit-lane" : "on-track", state.Finished ? state.Eligibility[entry.DriverId] : null,
                 Array.AsReadOnly(lapTimes.Where(lap => lap.DriverId == entry.DriverId).TakeLast(5)
                     .Select(lap => new PublicLapTime(lap.Lap, lap.Seconds)).ToArray()),
                 state.Events.Count(item => item.DriverId == entry.DriverId && item.Kind == RaceEventKind.PitExit),
-                fastest == entry.DriverId,state.CarConditions?.Single(condition=>condition.DriverId==entry.DriverId).DamageSecondsPerLap);
+                fastest == entry.DriverId,state.CarConditions?.Single(condition=>condition.DriverId==entry.DriverId).DamageSecondsPerLap,
+                identity?.Code,identity?.Number,TeamColour(driver.Team));
         }).ToArray();
         return new(session.Id, session.Phase, session.Revision, session.StorageError ? "storage-error" : session.Lifecycle, state.LeaderLap,
             session.Configuration.Laps, state.Time, Array.AsReadOnly(rows), session.Events, session.Presentation,

@@ -15,7 +15,7 @@ export class QualifyingDock extends TeamDock<TeamSnapshot> {
  readonly startTyres='StartTyres';
  readonly changing=signal(false);
  protected readonly unavailable='Qualifying unavailable.';
- readonly cars=computed<DockCar[]>(()=>{const state=this.team();if(!state)return [];return state.eligibleDrivers.map(driver=>({entryId:driver.entryId,name:driver.name,card:identityCard(driver.entryId,driver.name,portraitUrl(driver.image,driver.slug),driver.image?.objectPosition),decisions:state.session===this.startTyres?[{id:'compound',label:'Starting tyre',
+ readonly cars=computed<DockCar[]>(()=>{const state=this.team();if(!state)return [];return state.eligibleDrivers.map(driver=>({entryId:driver.entryId,name:driver.name,card:identityCard(driver.entryId,driver.name,portraitUrl(driver.image,driver.slug),driver.image?.objectPosition,this.numbers().get(driver.entryId)),decisions:state.session===this.startTyres?[{id:'compound',label:'Starting tyre',
   selected:state.startingCompounds?.find(choice=>choice.entryId===driver.entryId)?.compound??null,options:this.tyres().map(tyre=>({value:tyre.compound,label:tyre.compound,range:tyre.assessment}))}]:[{id:'approach',label:'Approach',
   selected:state.choices?.find(choice=>choice.entryId===driver.entryId)?.approach??null,
   options:(state.outlook?.find(car=>car.entryId===driver.entryId)?.options??[]).map(option=>({value:option.approach,label:option.approach,

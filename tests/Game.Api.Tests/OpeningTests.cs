@@ -61,7 +61,10 @@ public sealed partial class QualifyingTests
         var opening=(await client.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;
         Assert.Equal("phase-result",opening.Lifecycle);Assert.Equal(0,opening.Phase);Assert.Equal(1,opening.LeaderLap);
         Assert.NotNull(opening.PresentationDeadlineUtc);Assert.Equal(22,opening.Opening!.Cars.Count);
-        Assert.Contains(opening.Classification,c=>c.CompletedLaps==0&&c.Progress>0);Assert.All(opening.Classification,c=>Assert.True(c.TyreAge<=1));
+        Assert.Contains(opening.Classification,c=>c.CompletedLaps==0&&c.Progress>0);
+        var mclaren=opening.Classification.Where(c=>c.TeamId=="team-01").OrderBy(c=>c.Number).ToArray();
+        Assert.Equal([("NOR",1),("PIA",81)],mclaren.Select(c=>(c.Code,c.Number)).ToArray());Assert.All(mclaren,c=>Assert.Equal("#FF8000",c.Colour));
+        Assert.Equal("#E8002D",opening.Classification.First(c=>c.TeamId=="team-02").Colour);Assert.All(opening.Classification,c=>Assert.True(c.TyreAge<=1));
         if(last is not null)(await client.PostAsJsonAsync(root+$"/teams/team-01/choices?deviceId={device}",last)).EnsureSuccessStatusCode();
         var before=await client.GetStringAsync($"/api/sessions/{id}");
         await using var restarted=Server(store,clock,new CapturedWakeups());using var recovered=restarted.CreateClient();recovered.DefaultRequestHeaders.Authorization=new("Bearer",token);

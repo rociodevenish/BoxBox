@@ -10,7 +10,10 @@ public record PublicCar(string DriverId, string Name, string TeamId, int Positio
     double Progress, PublicGap GapToLeader, PublicGap GapToAhead, string Compound, int TyreAge,
     string PitState, bool? EligibleAtFinish, IReadOnlyList<PublicLapTime> RecentLapTimes,
     int CompletedPitStops, bool IsFastestLap,
-    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] double? ObservedDamageSecondsPerLap=null);
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] double? ObservedDamageSecondsPerLap=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] string? Code=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] int? Number=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] string? Colour=null);
 public record PublicEvent(string Id, string Kind, double Time, int Lap, string DriverId,
     string? OtherDriverId, string? Compound);
 public record PublicSnapshot(string SessionId, int Phase, long Revision, string Lifecycle,

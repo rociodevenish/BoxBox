@@ -54,3 +54,4 @@ main.tv{max-width:1800px}
 .reference-drawer>section{padding:16px 0;border-bottom:1px solid #26344a}.reference-drawer>section:last-child{border-bottom:0}.reference-drawer dl div{display:flex;gap:12px}.reference-drawer dt{min-width:90px;color:#c5cbd0}.reference-drawer dd{margin:0}
 .lobby-teams .revoke-constructor{justify-self:end;font-size:.75rem;line-height:1.2;margin:0}
 .opportunities{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}.opportunities li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border:1px solid #394559;border-radius:8px;padding:8px 12px}.opportunities li button{margin-left:auto}
+:is(.lobby-teams article,.held-result li).team-coloured{border-left:4px solid var(--team-accent,var(--color-border))}.held-result .code{font-weight:800;letter-spacing:.04em}.roster-driver .race-number{font-weight:800;font-variant-numeric:tabular-nums;margin-right:4px}
