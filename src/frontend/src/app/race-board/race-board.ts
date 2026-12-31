@@ -63,7 +63,7 @@ export class RaceBoard {
  readonly highlightStatus=computed(()=>{const reel=this.board().reel;if(!reel)return 'No highlights yet';
   if(this.syncing())return 'Loading highlights';
   return this.playing()?'Illustrative highlights · '+this.shown().length+' of '+reel.highlights.length+' shown · not exact positions':'Highlights complete · exact order from the timing tower';});
- readonly cars=computed(()=>{const progress=new Map(this.board().cars.map(car=>[car.driverId,car.progress]));return illustrate(this.placed(),this.current(),this.layout(),id=>progress.get(id)??0);});
+ readonly cars=computed(()=>illustrate(this.placed(),this.current(),this.layout()));
  /** The circuit image that failed to load, so a broken picture is dropped and the car list carries on alone. */
  readonly failedImage=signal<string|null>(null);
  readonly state=signal<'loading'|'live'|'fallback'>(webglAvailable()?'loading':'fallback');

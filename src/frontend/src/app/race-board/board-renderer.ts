@@ -9,7 +9,7 @@ import {CreateTube} from '@babylonjs/core/Meshes/Builders/tubeBuilder';
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {CircuitLayout} from './circuit-layouts';
-import type {BoardCar} from './race-board.model';
+import {carSize,type BoardCar} from './race-board.model';
 import {QualityGovernor,type BoardQuality} from './quality';
 
 // World units across the unit-square layout.
@@ -53,11 +53,13 @@ export class BoardRenderer {
    const target=world(car.point);target.y=.3;
    let drawn=this.cars.get(car.driverId);
    if(!drawn){
-    const mesh=CreateBox('car-'+car.driverId,{width:.7,height:.3,depth:.7},this.scene),paint=new StandardMaterial('paint-'+car.driverId,this.scene);
+    const mesh=CreateBox('car-'+car.driverId,{width:carSize*size,height:.3,depth:carSize*size},this.scene),paint=new StandardMaterial('paint-'+car.driverId,this.scene);
     paint.diffuseColor=Color3.FromHexString(/^#[0-9a-f]{6}$/i.test(car.colour)?car.colour:'#9aa5b1');paint.emissiveColor=paint.diffuseColor.scale(.35);mesh.material=paint;mesh.position=target.clone();
     drawn={mesh,target};this.cars.set(car.driverId,drawn);
    }
-   drawn.target=target;drawn.mesh.scaling.setAll(car.highlighted?1.6:1);
+   drawn.target=target;
+   // A highlight raises the car rather than widening it, so marked cars on the grid still never touch.
+   drawn.mesh.scaling.y=car.highlighted?2.5:1;
   }
   for(const [id,car] of this.cars)if(!shown.has(id)){car.mesh.dispose();this.cars.delete(id);}
  }

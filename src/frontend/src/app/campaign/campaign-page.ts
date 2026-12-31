@@ -16,7 +16,7 @@ import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
 import {HubConnection,HubConnectionBuilder} from '@microsoft/signalr';
 import type {ConstructorClaim,ConstructorLobby,LobbyPlayer} from '../shared/constructor-claim';
-import {noTeamColour} from '../race/public-car';
+import {noTeamColour,type PitState} from '../race/public-car';
 import {RaceBoard} from '../race-board/race-board';
 import {DetailViewSetting,DetailViewToggle} from '../ui/detail-view';
 import type {RaceBoardInput} from '../race-board/race-board.model';
@@ -33,7 +33,7 @@ interface CircuitBrief {sessionId:string;circuit:{name:string;demands:Record<str
 interface PreparationReadiness {sessionId:string;revision:number;lifecycle:string;readiness:Campaign['readiness'];circuit?:CircuitBrief['circuit'];weather?:Weather|null;laps?:number}
 interface QualifyingRank {position:number;entryId:string;teamId:string;status:string;timeMilliseconds:number|null}
 interface QualifyingProgress {sessionId:string;revision:number;session:string;lifecycle:string;paused?:boolean;suitability?:{compound:string;assessment:string}[]|null;windowRevision?:number;teams:{teamId:string;locked:boolean}[];drivers?:{entryId:string;name:string;teamId:string}[];results?:{session:string;ranking:QualifyingRank[]}[];grid?:QualifyingRank[];weather?:Weather|null;timeline?:PhaseTimeline|null}
-interface RaceCar {driverId:string;name:string;teamId:string;position:number;completedLaps:number;progress:number;gapToAhead:PublicGap;compound:TyreCompound;tyreAge:number;pitState:string;eligibleAtFinish:boolean|null;completedPitStops:number;isFastestLap:boolean}
+interface RaceCar {driverId:string;name:string;teamId:string;position:number;completedLaps:number;progress:number;gapToAhead:PublicGap;compound:TyreCompound;tyreAge:number;pitState:PitState;eligibleAtFinish:boolean|null;completedPitStops:number;isFastestLap:boolean}
 interface RaceProgress {sessionId:string;revision:number;phase:number;lifecycle:string;readiness:{teamId:string;locked:boolean}[]|null;leaderLap:number;totalLaps:number;weather?:Weather|null;paused?:boolean;windowRevision?:number;classification?:RaceCar[];safetyCar?:{driverId:string;incident:string}|null;weatherReaction?:{safetyCarActive:boolean}|null;timeline?:PhaseTimeline|null;opening?:OpeningResult|null}
 interface AwaitingTeam {teamId:string;constructorName:string;step:string;status:'Locked'|'Deciding'|'Idle';idleSeconds:number;idleSinceUtc:string|null}
 interface Awaiting {sessionId:string;revision:number;stage:string;waitingOn:string[];teams:AwaitingTeam[]}
