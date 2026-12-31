@@ -48,11 +48,12 @@ test('A player switches Simple and Full detail without losing a draft or changin
  },{timeout:60000}).toBe('awaiting-decisions');
  await page.reload();
 
- // Full shows each own driver's supported detailed attributes in the dock; the preset card has no headline groups to show.
+ // Full shows each own driver's supported detailed attributes in the dock. The preset card carries no headline groups or effect scope, and says so.
  await expect(detailView(page).getByRole('radio',{name:'Full',exact:true})).toBeChecked();
  const firstCar=dock(page).getByRole('listitem').first(),name=(await firstCar.getAttribute('aria-label'))!;
  const detail=firstCar.getByRole('group',{name:name+' detail',exact:true});
  await expect(detail).toContainText('Race Pace');await expect(detail).not.toContainText('Unknown');await expect(detail).toContainText(/\d+ \/ 100/);
+ await expect(detail.locator('.groups dd')).toHaveText(Array(5).fill('Not rated'));await expect(detail).toContainText('Scope not supplied');
  await page.screenshot({path:captures+'/s17-03-full-dock-1280.png',fullPage:true});
 
  // Full grants nothing about other teams: no rival driver appears in the private dock.
@@ -61,15 +62,20 @@ test('A player switches Simple and Full detail without losing a draft or changin
  expect(own).toContain(name);
  const text=(await dock(page).textContent())!;for(const rival of rivals)expect(text).not.toContain(rival);
 
- // A draft call survives switching both ways, and switching sends nothing.
+ // A draft call survives switching both ways, and switching sends nothing, so help level and privacy stay as saved.
  const push=firstCar.getByRole('radio',{name:name+' Pace: Push',exact:true});await push.check();
+ const saved=async()=>{const lobby=await(await request.get('/api/lobbies/'+weekend)).json();return {mode:lobby.mode,help:lobby.players.map((player:{assistance:unknown})=>player.assistance)};};
+ const before=await saved();expect(before.mode).toBeTruthy();
  mark=sent.count();
  await detailView(page).getByRole('radio',{name:'Simple',exact:true}).check();
  await expect(detail).toHaveCount(0);await expect(push).toBeChecked();
+ // Neither view shows an exact hidden fraction such as the raw tyre condition behind the rounded estimate.
+ expect(await page.locator('body').innerText()).not.toMatch(/0\.\d{5,}/);
  await expect(firstCar.getByRole('article',{name:name+' — identity driver card',exact:true})).toBeVisible();
  await detailView(page).getByRole('radio',{name:'Full',exact:true}).check();
  await expect(detail).toBeVisible();await expect(push).toBeChecked();
- expect(sent.since(mark)).toEqual([]);
+ expect(sent.since(mark)).toEqual([]);expect(await saved()).toEqual(before);
+ expect(await page.locator('body').innerText()).not.toMatch(/0\.\d{5,}/);
  await expect(dock(page).getByRole('button',{name:'Lock calls',exact:true})).toBeVisible();
 
  // The TV stays neutral: no detail switch on the shared screen.

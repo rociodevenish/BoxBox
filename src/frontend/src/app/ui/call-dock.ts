@@ -31,8 +31,6 @@ export class CallDock {
    this.choices.set(Object.fromEntries(cars.flatMap(car=>car.decisions.map(d=>[this.key(car.entryId,d.id),keep[this.key(car.entryId,d.id)]??d.selected] as const)).filter((entry):entry is readonly [string,string]=>!!entry[1])));
   });});
  }
- /** Older saved cards carry no headline groups; Full then leads with the detailed attributes. */
- rated(card:DriverCardViewModel){return this.groups.some(group=>card.attributes[group]!==null);}
  key(entryId:string,decisionId:string){return entryId+'|'+decisionId;}
  chosen(entryId:string,decisionId:string){return this.choices()[this.key(entryId,decisionId)]??null;}
  choose(entryId:string,decisionId:string,value:string){this.choices.update(all=>({...all,[this.key(entryId,decisionId)]:value}));}

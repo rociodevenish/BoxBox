@@ -23,7 +23,7 @@ export function frozenDriverCard(driver:FrozenDriver,ownership:DriverCardViewMod
  return {id:driver.id,firstName:names.slice(0,-1).join(' '),surname:names.at(-1)??driver.name,
   portrait:url?{url,position:display?.image?.objectPosition}:null,ownership,
   attributes:{Pace:group('Pace'),Racecraft:group('Racecraft'),Tyres:group('Tyres'),Consistency:group('Consistency'),Technical:group('Technical')},
-  details:Object.entries(driver.ratings).map(([key,value])=>({label:attributeLabel(key),rating:null,displayValue:value,scale:100,state:display?.inactiveAttributes.includes(key)?'Inactive':display?.implementedAttributes.includes(key)?'Implemented · phase or condition dependent':undefined})),
+  details:Object.entries(driver.ratings).map(([key,value])=>({label:attributeLabel(key),rating:null,displayValue:value,scale:100,state:!display?'Scope not supplied':display.inactiveAttributes.includes(key)?'Inactive':display.implementedAttributes.includes(key)?'Implemented · phase or condition dependent':undefined})),
   preferences:driver.preferences.map(p=>p.label),priceLabel:display?display.price+' credits':undefined,
   referenceRole:display?.referenceRole,effectScope:readableScope(display?.effectScope)};
 }
