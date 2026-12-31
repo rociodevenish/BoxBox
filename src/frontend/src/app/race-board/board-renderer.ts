@@ -20,7 +20,7 @@ const world=([x,y]:readonly [number,number])=>new Vector3((x-.5)*size,0,(y-.5)*s
  * The Babylon.js scene behind the race board. It only draws positions it is given. It reports each lower
  * quality tier it settles on; at 'fallback' the board drops the scene.
  */
-export class RaceScene {
+export class BoardRenderer {
  private readonly engine:Engine;private readonly scene:Scene;
  private readonly cars=new Map<string,{mesh:Mesh;target:Vector3}>();
  private snap:boolean;

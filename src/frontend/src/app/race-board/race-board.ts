@@ -2,7 +2,7 @@ import {Component,DestroyRef,ElementRef,afterNextRender,computed,effect,inject,i
 import {circuitLayout} from './circuit-layouts';
 import {boardCars,illustrate,type RaceBoardInput} from './race-board.model';
 import {highlightLine,type Highlight} from './highlights.model';
-import type {RaceScene} from './race-scene';
+import type {BoardRenderer} from './board-renderer';
 import type {BoardQuality} from './quality';
 import {measureServerSkew,sharedOffset} from '../ui/server-clock';
 
@@ -72,21 +72,21 @@ export class RaceBoard {
  /** The graphics tier this screen settled on; a board without its scene is always 'fallback'. */
  readonly quality=computed<BoardQuality>(()=>this.state()==='fallback'?'fallback':this.tier());
  private readonly canvas=viewChild<ElementRef<HTMLCanvasElement>>('canvas');
- private scene:RaceScene|null=null;
+ private renderer:BoardRenderer|null=null;
  constructor(){
   const destroyed=inject(DestroyRef);let gone=false;
-  destroyed.onDestroy(()=>{gone=true;this.scene?.dispose();this.scene=null;});
-  const resize=()=>this.scene?.resize();
+  destroyed.onDestroy(()=>{gone=true;this.renderer?.dispose();this.renderer=null;});
+  const resize=()=>this.renderer?.resize();
   afterNextRender(async()=>{
    const canvas=this.canvas()?.nativeElement;if(!canvas)return;
    try{
-    const {RaceScene}=await import('./race-scene');if(gone)return;
-    this.scene=new RaceScene(canvas,this.layout(),matchMedia('(prefers-reduced-motion: reduce)').matches,()=>this.fail(),tier=>tier==='fallback'?this.fail():this.tier.set(tier));
-    this.scene.update(this.cars());this.state.set('live');
+    const {BoardRenderer}=await import('./board-renderer');if(gone)return;
+    this.renderer=new BoardRenderer(canvas,this.layout(),matchMedia('(prefers-reduced-motion: reduce)').matches,()=>this.fail(),tier=>tier==='fallback'?this.fail():this.tier.set(tier));
+    this.renderer.update(this.cars());this.state.set('live');
     addEventListener('resize',resize);destroyed.onDestroy(()=>removeEventListener('resize',resize));
    }catch{this.fail();}
   });
-  effect(()=>{const cars=this.cars();this.scene?.update(cars);});
+  effect(()=>{const cars=this.cars();this.renderer?.update(cars);});
   effect(()=>{const reel=this.board().reel;untracked(()=>this.follow(reel?.key??null,reel?.clock??null,!!this.board().reelLive));});
   effect(()=>{const id=this.board().sessionId,startsAt=this.board().reel?.startsAtUtc;if(startsAt)untracked(()=>void this.calibrate(id,startsAt));});
   effect(()=>{const active=this.playing()||this.syncing();untracked(()=>active?this.tick():this.halt());});
@@ -114,5 +114,5 @@ export class RaceBoard {
  }
  private tick(){if(this.timer)return;this.now.set(Date.now());this.timer=setInterval(()=>{const now=Date.now();this.now.set(now);const run=this.playback();if(run?.replayFrom!=null&&now-run.replayFrom>=(this.board().reel?.durationMs??0))this.playback.set({...run,replayFrom:null});},200);}
  private halt(){clearInterval(this.timer);this.timer=undefined;}
- private fail(){this.scene?.dispose();this.scene=null;this.state.set('fallback');}
+ private fail(){this.renderer?.dispose();this.renderer=null;this.state.set('fallback');}
 }

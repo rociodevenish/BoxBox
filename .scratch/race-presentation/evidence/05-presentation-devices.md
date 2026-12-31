@@ -37,7 +37,7 @@ A fourth display context used `prefers-reduced-motion: reduce` ("calm").
 | Phone controller | 7 | 776,810 B | 215,715 B |
 | TV display | 21 | 2,021,588 B | 513,639 B |
 | TV only (not on controller) | 16 | 1,334,757 B | 324,340 B |
-| - race-scene chunk (Babylon scene) | 1 | 845,613 B | 200,361 B |
+| - board-renderer chunk (Babylon scene) | 1 | 845,613 B | 200,361 B |
 | - Babylon engine chunk (`Babylon.js v` marker) | 1 | 137,873 B | 33,855 B |
 
 - The phone controller downloads **no** renderer code (asserted in the test).
