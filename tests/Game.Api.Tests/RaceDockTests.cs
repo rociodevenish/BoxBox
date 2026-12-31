@@ -52,6 +52,47 @@ public sealed class RaceDockTests
    :await weekend.Client.PostAsJsonAsync($"/api/lobbies/{weekend.Id}/teams/team-01/plans?deviceId={weekend.Device}",new TeamCommand(Guid.NewGuid().ToString(),phase,revision,cars.Select(c=>new CarCommand(c,kind=="Weather"?"Conserve":pace,"Stay Out",null,"Neutral")).ToArray(),kind));
  }
 
+ /// <summary>The saved session as plain JSON: everything the server knows, hidden values included.</summary>
+ private static string Saved(WebApplicationFactory<Program> server,string id)
+ {
+  var json=server.Services.GetRequiredService<ISessionStore>().Read(id)!.Payload;
+  // The recovery record is itself saved compressed inside the stored envelope.
+  while(JsonDocument.Parse(json).RootElement is var root&&root.TryGetProperty("storageFormat",out _))
+  {
+   using var brotli=new System.IO.Compression.BrotliStream(new MemoryStream(Convert.FromBase64String(root.GetProperty("data").GetString()!)),System.IO.Compression.CompressionMode.Decompress);
+   using var reader=new StreamReader(brotli);json=reader.ReadToEnd();
+  }
+  return json;
+ }
+ /// <summary>
+ /// Simple and Full are only two presentations of the same public payloads, so a hidden value that stays out of these
+ /// payloads stays out of both views.
+ /// </summary>
+ [Fact]
+ public async Task Public_race_payloads_carry_no_exact_tyre_condition_form_draws_or_opponent_choices()
+ {
+  var clock=new Clock();await using var server=Server(clock);var weekend=await RaceWindow(server,clock);
+  (await Lock(weekend)).EnsureSuccessStatusCode();
+  var saved=JsonDocument.Parse(Saved(server,weekend.Id)).RootElement.GetProperty("lobby").GetProperty("race");
+  var own=await weekend.Client.GetFromJsonAsync<JsonElement>($"/api/lobbies/{weekend.Id}/teams/team-01?deviceId={weekend.Device}");
+  // The server holds these: the race's draw seed, the AI teams' locked calls and the controller's exact tyre estimates.
+  Assert.Equal(JsonValueKind.Number,saved.GetProperty("input").GetProperty("seed").ValueKind);
+  Assert.Contains(saved.GetProperty("automaticPlans").EnumerateArray().SelectMany(plan=>plan.GetProperty("decisions").EnumerateObject()),decision=>!decision.Name.StartsWith("team-01"));
+  var tyreEstimates=own.GetProperty("cars").EnumerateArray().Select(car=>car.GetProperty("estimatedTyreCondition").GetDouble().ToString("R",System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+  Assert.NotEmpty(tyreEstimates);
+  var timeline=(await Race(weekend)).GetProperty("timeline");
+  clock.Advance(Math.Ceiling(timeline.GetProperty("durationMs").GetInt32()/1000d));
+  foreach(var uri in new[]{$"/api/sessions/{weekend.Id}",$"/api/lobbies/{weekend.Id}/phase-timeline"})
+  {
+   var json=await weekend.Client.GetStringAsync(uri);
+   foreach(var key in new[]{"seed","randomness","raceForm","raceFormVariation","tyreCondition","estimatedTyreCondition","decisions","automaticPlans","confirmedPlan","humanDecisions","frozenOpponents","plans"})
+    Assert.DoesNotContain("\""+key+"\":",json,StringComparison.OrdinalIgnoreCase);
+   Assert.DoesNotContain("\"TyreCondition\"",json);
+   foreach(var estimate in tyreEstimates)Assert.DoesNotContain(estimate,json);
+   var revealed=JsonDocument.Parse(json).RootElement.GetProperty("timeline");
+   Assert.All(revealed.GetProperty("result").GetProperty("revealedCalls").EnumerateArray(),call=>Assert.Equal("team-01",call.GetProperty("teamId").GetString()));
+  }
+ }
  [Fact]
  public async Task Race_window_has_no_clock_closes_on_the_last_lock_and_plays_one_shared_timeline()
  {
