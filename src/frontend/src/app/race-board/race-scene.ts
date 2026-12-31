@@ -10,16 +10,22 @@ import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {CircuitLayout} from './circuit-layouts';
 import type {BoardCar} from './race-board.model';
+import {QualityGovernor,type BoardQuality} from './quality';
 
 // World units across the unit-square layout.
 const size=20;
 const world=([x,y]:readonly [number,number])=>new Vector3((x-.5)*size,0,(y-.5)*size);
 
-/** The Babylon.js scene behind the race board. It only draws positions it is given. */
+/**
+ * The Babylon.js scene behind the race board. It only draws positions it is given. It reports each lower
+ * quality tier it settles on; at 'fallback' the board drops the scene.
+ */
 export class RaceScene {
  private readonly engine:Engine;private readonly scene:Scene;
  private readonly cars=new Map<string,{mesh:Mesh;target:Vector3}>();
- constructor(canvas:HTMLCanvasElement,layout:CircuitLayout,private readonly reducedMotion:boolean,lost:()=>void){
+ private snap:boolean;
+ constructor(canvas:HTMLCanvasElement,layout:CircuitLayout,reducedMotion:boolean,lost:()=>void,quality:(tier:BoardQuality)=>void=()=>{}){
+  this.snap=reducedMotion;
   this.engine=new Engine(canvas,true,{preserveDrawingBuffer:false,stencil:false,failIfMajorPerformanceCaveat:false});
   this.engine.onContextLostObservable.add(lost);
   const scene=this.scene=new Scene(this.engine);scene.clearColor=new Color4(.07,.11,.17,1);
@@ -31,7 +37,13 @@ export class RaceScene {
   const pit=CreateTube('pit-lane',{path:layout.pitLane.map(world),radius:.18,tessellation:6},scene);pit.scaling.y=.15;pit.material=asphalt;
   const line=CreateBox('start-line',{width:.12,height:.05,depth:1},scene);line.position=world(layout.loop[0]);line.position.y=.08;
   const white=new StandardMaterial('line',scene);white.emissiveColor=Color3.White();line.material=white;
-  scene.onBeforeRenderObservable.add(()=>{for(const car of this.cars.values())car.mesh.position=this.reducedMotion?car.target.clone():Vector3.Lerp(car.mesh.position,car.target,.12);});
+  scene.onBeforeRenderObservable.add(()=>{for(const car of this.cars.values())car.mesh.position=this.snap?car.target.clone():Vector3.Lerp(car.mesh.position,car.target,.12);});
+  const governor=new QualityGovernor(performance.now());
+  scene.onAfterRenderObservable.add(()=>{
+   const tier=governor.frame(performance.now());if(!tier)return;
+   if(tier==='reduced'){this.engine.setHardwareScalingLevel(2);this.snap=true;}
+   quality(tier);
+  });
   this.engine.runRenderLoop(()=>scene.render());
  }
  update(cars:readonly BoardCar[]){

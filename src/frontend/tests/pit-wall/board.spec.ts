@@ -20,8 +20,10 @@ function scripts(page:Page){
  page.on('response',async response=>{if(response.request().resourceType()==='script'){const body=await response.text().catch(()=>'');bodies.push(body);}});
  return {fetchedRenderer:()=>bodies.some(body=>body.includes(rendererMarker))};
 }
-async function screen(browser:Browser,origin:string,webgl:boolean){
+/** A TV screen; `stallMs` holds every animation frame that long, standing in for a device too slow for the scene. */
+async function screen(browser:Browser,origin:string,webgl:boolean,stallMs=0){
  const context=await browser.newContext({baseURL:origin,viewport:{width:1920,height:1080}});
+ if(stallMs)await context.addInitScript(ms=>{const next=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=callback=>next(time=>{const end=performance.now()+ms;while(performance.now()<end);callback(time);});},stallMs);
  if(!webgl)await context.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(this:HTMLCanvasElement,kind:string,...rest:unknown[]){return /webgl/i.test(kind)?null:(original as (...args:unknown[])=>unknown).call(this,kind,...rest);} as typeof original;});
  return context.newPage();
 }
@@ -43,6 +45,7 @@ test('The TV shows a stylised race board from the timing snapshot while the phon
  try{
   await tv.goto(campaign+'/tv');
   await expect(status(tv)).toHaveText('Stylised Monza layout · not to scale · positions from the timing tower');
+  await expect(board(tv)).toHaveAttribute('data-quality','full');
   await expect(board(tv).getByRole('img',{name:'Race board for Autodromo Nazionale Monza',exact:true})).toBeVisible();
   await expect(tower(tv)).toBeVisible();
   const live=(await(await request.get('/api/sessions/'+weekend)).json()).classification as Car[];
@@ -72,6 +75,20 @@ test('The TV shows a stylised race board from the timing snapshot while the phon
   await plain.route(/\/(tracks|content)\/[^/]+\.(webp|png)$/,route=>route.abort());await plain.reload();
   await expect(status(plain)).toHaveText(fallback);await expect(board(plain).getByRole('img')).toHaveCount(0);
   await expect(cars(plain)).toHaveCount(live.length);await expect(tower(plain)).toBeVisible();
+
+  // A screen that cannot keep up first draws lighter graphics, then drops to the car list; the race stays readable throughout.
+  const slow=await screen(browser,origin,true,40),stalled=await screen(browser,origin,true,150);
+  try{
+   await slow.goto(campaign+'/tv');
+   await expect(board(slow)).toHaveAttribute('data-quality','reduced',{timeout:30000});
+   await expect(status(slow)).toHaveText('Stylised Monza layout · not to scale · positions from the timing tower · reduced graphics');
+   await expect(board(slow).getByRole('img',{name:'Race board for Autodromo Nazionale Monza',exact:true})).toBeVisible();
+   await expect(cars(slow)).toHaveCount(live.length);
+   await stalled.goto(campaign+'/tv');
+   await expect(board(stalled)).toHaveAttribute('data-quality','fallback',{timeout:30000});
+   await expect(status(stalled)).toHaveText(fallback);
+   await expect(cars(stalled)).toHaveCount(live.length);await expect(tower(stalled)).toBeVisible();
+  }finally{await slow.context().close();await stalled.context().close();}
 
   // The phone is the controller: same race, no board and no renderer download.
   await page.goto(campaign);await expect(tower(page)).toBeVisible();

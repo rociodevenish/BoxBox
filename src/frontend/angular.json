@@ -39,7 +39,8 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "configurations": {
-            "development": { "buildTarget": "gallery:build:development" }
+            "development": { "buildTarget": "gallery:build:development" },
+            "production": { "buildTarget": "gallery:build:production" }
           },
           "defaultConfiguration": "development"
         }

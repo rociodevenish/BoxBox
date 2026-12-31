@@ -3,6 +3,7 @@ import {circuitLayout} from './circuit-layouts';
 import {boardCars,illustrate,type RaceBoardInput} from './race-board.model';
 import {highlightLine,type Highlight} from './highlights.model';
 import type {RaceScene} from './race-scene';
+import type {BoardQuality} from './quality';
 import {measureServerSkew,sharedOffset} from '../ui/server-clock';
 
 function webglAvailable(){
@@ -14,7 +15,7 @@ function webglAvailable(){
  * stays in the DOM so the race is still readable when graphics are unavailable.
  */
 @Component({selector:'app-race-board',
- template:`<section class="race-board" aria-label="Race board" [attr.data-state]="state()">
+ template:`<section class="race-board" aria-label="Race board" [attr.data-state]="state()" [attr.data-quality]="quality()">
   <p class="status" role="status" aria-label="Race board status">{{status()}}</p>
   @if(state()!=='fallback'){<canvas #canvas role="img" [attr.aria-label]="'Race board for '+board().circuit" [title]="layout().provenance"></canvas>}
   @else if(board().image&&failedImage()!==board().image){<img class="reference" [src]="board().image" [alt]="'Circuit reference image of '+board().circuit+' · not the race board'" (error)="failedImage.set(board().image??null)">}
@@ -66,7 +67,10 @@ export class RaceBoard {
  /** The circuit image that failed to load, so a broken picture is dropped and the car list carries on alone. */
  readonly failedImage=signal<string|null>(null);
  readonly state=signal<'loading'|'live'|'fallback'>(webglAvailable()?'loading':'fallback');
- readonly status=computed(()=>this.state()==='fallback'?'Race board graphics unavailable · the car list and timing tower show the race':this.state()==='loading'?'Loading race board':'Stylised '+this.layout().name+' layout · not to scale · positions from the timing tower');
+ readonly status=computed(()=>this.state()==='fallback'?'Race board graphics unavailable · the car list and timing tower show the race':this.state()==='loading'?'Loading race board':'Stylised '+this.layout().name+' layout · not to scale · positions from the timing tower'+(this.quality()==='reduced'?' · reduced graphics':''));
+ private readonly tier=signal<BoardQuality>('full');
+ /** The graphics tier this screen settled on; a board without its scene is always 'fallback'. */
+ readonly quality=computed<BoardQuality>(()=>this.state()==='fallback'?'fallback':this.tier());
  private readonly canvas=viewChild<ElementRef<HTMLCanvasElement>>('canvas');
  private scene:RaceScene|null=null;
  constructor(){
@@ -77,7 +81,7 @@ export class RaceBoard {
    const canvas=this.canvas()?.nativeElement;if(!canvas)return;
    try{
     const {RaceScene}=await import('./race-scene');if(gone)return;
-    this.scene=new RaceScene(canvas,this.layout(),matchMedia('(prefers-reduced-motion: reduce)').matches,()=>this.fail());
+    this.scene=new RaceScene(canvas,this.layout(),matchMedia('(prefers-reduced-motion: reduce)').matches,()=>this.fail(),tier=>tier==='fallback'?this.fail():this.tier.set(tier));
     this.scene.update(this.cars());this.state.set('live');
     addEventListener('resize',resize);destroyed.onDestroy(()=>removeEventListener('resize',resize));
    }catch{this.fail();}
