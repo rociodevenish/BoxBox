@@ -23,7 +23,7 @@ export class RaceScene {
   this.engine=new Engine(canvas,true,{preserveDrawingBuffer:false,stencil:false,failIfMajorPerformanceCaveat:false});
   this.engine.onContextLostObservable.add(lost);
   const scene=this.scene=new Scene(this.engine);scene.clearColor=new Color4(.07,.11,.17,1);
-  const camera=new ArcRotateCamera('board',-Math.PI/2,.6,size*1.05,Vector3.Zero(),scene);camera.inputs.clear();
+  const camera=new ArcRotateCamera('board',-Math.PI/2,.6,size*1.05,new Vector3(0,0,-1.2),scene);camera.inputs.clear();
   new HemisphericLight('sky',new Vector3(0,1,0),scene).intensity=1.1;
   const asphalt=new StandardMaterial('asphalt',scene);asphalt.diffuseColor=new Color3(.32,.36,.42);asphalt.specularColor=Color3.Black();
   const loop=layout.loop.map(world);
