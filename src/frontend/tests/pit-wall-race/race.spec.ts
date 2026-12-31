@@ -99,8 +99,12 @@ test('Several players run a campaign race from the Pit Wall dock through a Safet
     await expect(ferrari.getByRole('button',{name:'Pause',exact:true})).toHaveCount(0);await expect(tv.getByRole('region',{name:'Race Control',exact:true})).toHaveCount(0);
     await raceControl.getByRole('button',{name:'Pause',exact:true}).click();
     for(const device of devices)await expect(playbackOf(device)).toHaveAttribute('data-state','paused');
-    const held=await Promise.all(devices.map(feedCount));await page.waitForTimeout(1500);
+    const reelStatus=tv.getByRole('region',{name:'Race highlights',exact:true}).getByRole('status',{name:'Highlight status',exact:true});
+    const held=await Promise.all(devices.map(feedCount)),heldReel=await reelStatus.textContent();await page.waitForTimeout(1500);
     expect(await Promise.all(devices.map(feedCount))).toEqual(held);
+    // The TV highlights hold too, and a reload while paused comes back at the same moment rather than restarting.
+    expect(heldReel).toMatch(/^Illustrative highlights · \d+ of \d+ shown/);await expect(reelStatus).toHaveText(heldReel!);
+    await tv.reload();await expect(playbackOf(tv)).toHaveAttribute('data-state','paused');await expect(reelStatus).toHaveText(heldReel!);
     const laps=await Promise.all(devices.map(device=>playbackOf(device).locator('.lap').allTextContents()));expect(laps[1]).toEqual(laps[0]);expect(laps[2]).toEqual(laps[0]);
     // At phone width the host control folds into More.
     await page.setViewportSize({width:390,height:844});const more=raceControl.locator('details.more');await more.getByText('More',{exact:true}).click();

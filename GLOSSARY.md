@@ -55,11 +55,11 @@ The TV's stylised 3D view of the circuit and cars during a race. It places cars 
 _Avoid_: Race scene, Track map
 
 **Highlight**:
-One supported moment the Race Board points at: the automatic start, a pass, a pit stop, a retirement, an incident, a Safety Car or a weather change, taken from the committed opening or Phase Timeline. A phase shows at most six and summarises the rest, or says when it was quiet. Car movement during a Highlight is illustrative; the board returns to the exact timing snapshot afterwards. Skip, replay and reduced motion show the same Highlight text and never change the race.
+One supported moment the Race Board points at: the automatic start, a pass, a pit stop, a retirement, an incident, a Safety Car or a weather change, taken from the committed opening or Phase Timeline. A phase shows at most six and summarises the rest, or says when it was quiet. Car movement during a Highlight is illustrative; the board returns to the exact timing snapshot afterwards. Skip, replay and reduced motion show the same Highlight text and never change the race. Highlights from a Phase Timeline follow its shared clock, so they hold during a host pause and a reload resumes at the same moment.
 _Avoid_: Animation, Replay event
 
 **Circuit Layout**:
-A hand-authored, not-to-scale outline of one circuit, keyed by its track id, used only to draw the Race Board. Circuits without one share the generic layout. The simulation never reads it.
+A hand-authored, not-to-scale outline of one circuit in its racing direction, keyed by its track id, used only to draw the Race Board. Every calendar circuit has one; any other id gets the generic layout. The simulation never reads it.
 
 **Spotlight**:
 A Phase Timeline event, an incident or overtake involving a player's car, that holds the banner during playback.

@@ -4,7 +4,7 @@ import type {Highlight,HighlightReel} from './highlights.model';
 /** The public timing fields the board may read for one car; nothing private or simulated. */
 export interface BoardCarInput {driverId:string;name:string;code:string;colour:string;position:number;completedLaps:number;progress:number;pitState:string}
 /** `reelLive` is true while the outcome behind `reel` is still playing on the shared screens. */
-export interface RaceBoardInput {trackId:string|null;circuit:string;totalLaps:number;finished:boolean;cars:readonly BoardCarInput[];reel?:HighlightReel|null;reelLive?:boolean}
+export interface RaceBoardInput {sessionId:string;trackId:string|null;image?:string|null;circuit:string;totalLaps:number;finished:boolean;cars:readonly BoardCarInput[];reel?:HighlightReel|null;reelLive?:boolean}
 export type BoardCarState='grid'|'on-track'|'pit-lane'|'retired'|'finished';
 /** A car as drawn: `point` is null when the car is off the board, as a retired car is. */
 export interface BoardCar {driverId:string;code:string;colour:string;state:BoardCarState;label:string;point:readonly [number,number]|null;highlighted:boolean}

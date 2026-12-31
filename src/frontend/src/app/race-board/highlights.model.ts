@@ -6,9 +6,10 @@ export interface Highlight {id:string;kind:HighlightKind;atMs:number;lap:number|
 /**
  * The highlights of one committed outcome, keyed so the same outcome is never queued twice. Reels sharing a `clock`
  * play on one playback clock, as when a phase queues behind one still playing. A reel bound to a Phase Timeline
- * ends when that playback ends on the shared clock.
+ * follows that playback's shared server clock from `startsAtUtc`, holds at `pausedAtUtc` and ends when it ends;
+ * a reel without `startsAtUtc` plays on this screen's clock from when it is first seen.
  */
-export interface HighlightReel {key:string;clock:string;durationMs:number;timelineBound:boolean;highlights:readonly Highlight[]}
+export interface HighlightReel {key:string;clock:string;durationMs:number;timelineBound:boolean;startsAtUtc:string|null;pausedAtUtc:string|null;highlights:readonly Highlight[]}
 export interface OpeningResult {version:string;cars:readonly {entryId:string;name:string;gridPosition:number;position:number;positionsGained:number}[]}
 
 /** Most highlights one phase shows; anything denser is summarised so playback stays bounded. */
@@ -27,7 +28,7 @@ export function openingReel(sessionId:string,opening:OpeningResult):HighlightRee
  const order=[...opening.cars].sort((a,b)=>a.position-b.position),leader=order[0];
  const gainer=[...order].sort((a,b)=>b.positionsGained-a.positionsGained||a.position-b.position)[0];
  const text='Lights out · '+leader.name+' leads from grid '+leader.gridPosition+(gainer&&gainer.positionsGained>0?' · '+gainer.name+' gains '+gainer.positionsGained:'');
- return {key,clock:key,durationMs:openingMs,timelineBound:false,highlights:[{id:key,kind:'start',atMs:0,lap:null,cars:[...order].sort((a,b)=>a.gridPosition-b.gridPosition).map(car=>car.entryId),text}]};
+ return {key,clock:key,durationMs:openingMs,timelineBound:false,startsAtUtc:null,pausedAtUtc:null,highlights:[{id:key,kind:'start',atMs:0,lap:null,cars:[...order].sort((a,b)=>a.gridPosition-b.gridPosition).map(car=>car.entryId),text}]};
 }
 
 /**
@@ -42,5 +43,5 @@ export function timelineReel(sessionId:string,timeline:PhaseTimeline):HighlightR
  const laps=timeline.laps.length?(timeline.laps.length>1?'laps '+timeline.laps[0]+'–'+timeline.laps[timeline.laps.length-1]:'lap '+timeline.laps[0]):'this phase';
  if(!moments.length)highlights.push({id:key+':quiet',kind:'quiet',atMs:0,lap:null,cars:[],text:'No passes, stops or disruption over '+laps});
  else if(moments.length>kept.size)highlights.push({id:key+':busy',kind:'busy',atMs:end,lap:null,cars:[],text:(moments.length-kept.size)+' more moments over '+laps+' in the phase feed'});
- return {key,clock,durationMs:timeline.durationMs,timelineBound:true,highlights};
+ return {key,clock,durationMs:timeline.durationMs,timelineBound:true,startsAtUtc:timeline.startsAtUtc,pausedAtUtc:timeline.pausedAtUtc??null,highlights};
 }

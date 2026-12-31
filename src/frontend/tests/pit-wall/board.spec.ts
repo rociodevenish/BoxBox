@@ -10,6 +10,7 @@ const rendererMarker='Babylon.js v';
 const board=(page:Page)=>page.getByRole('region',{name:'Race board',exact:true});
 const status=(page:Page)=>board(page).getByRole('status',{name:'Race board status',exact:true});
 const cars=(page:Page)=>board(page).getByRole('list',{name:'Cars on the board',exact:true}).getByRole('listitem');
+const fallback='Race board graphics unavailable · the car list and timing tower show the race';
 const tower=(page:Page)=>page.getByRole('region',{name:'Race timing tower',exact:true});
 interface Car {name:string;position:number;pitState:string;completedLaps:number}
 
@@ -51,13 +52,26 @@ test('The TV shows a stylised race board from the timing snapshot while the phon
   await neutral(tv);
   await board(tv).screenshot({path:captures+'/s17-01-tv-race-board-1920.png'});
 
+  // A lost graphics context drops to the car list; highlights and the exact tower carry on.
+  await board(tv).locator('canvas').evaluate((canvas:HTMLCanvasElement)=>{const gl=canvas.getContext('webgl2')??canvas.getContext('webgl');gl?.getExtension('WEBGL_lose_context')?.loseContext();});
+  await expect(status(tv)).toHaveText(fallback);
+  await expect(cars(tv)).toHaveCount(live.length);await expect(tower(tv)).toBeVisible();
+  await expect(board(tv).getByRole('region',{name:'Race highlights',exact:true})).toBeVisible();
+
   // Without WebGL the board falls back to its car list beside the unchanged tower.
   await plain.goto(campaign+'/tv');
-  await expect(status(plain)).toHaveText('Race board graphics unavailable · the car list and timing tower show the race');
-  await expect(board(plain).getByRole('img')).toHaveCount(0);
+  await expect(status(plain)).toHaveText(fallback);
+  await expect(board(plain).getByRole('img',{name:/^Race board for /})).toHaveCount(0);
+  // The supplied circuit image stands in as a reference picture, never as the race board itself.
+  const reference=board(plain).getByRole('img',{name:'Circuit reference image of Autodromo Nazionale Monza · not the race board',exact:true});
+  await expect(reference).toBeVisible();await expect.poll(()=>reference.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBeTruthy();
   await expect(cars(plain)).toHaveCount(live.length);await expect(tower(plain)).toBeVisible();
   expect(plainScripts.fetchedRenderer()).toBe(false);
   await board(plain).screenshot({path:captures+'/s17-01-tv-race-board-fallback-1920.png'});
+  // Without the image as well, the car list and tower still show the race.
+  await plain.route(/\/(tracks|content)\/[^/]+\.(webp|png)$/,route=>route.abort());await plain.reload();
+  await expect(status(plain)).toHaveText(fallback);await expect(board(plain).getByRole('img')).toHaveCount(0);
+  await expect(cars(plain)).toHaveCount(live.length);await expect(tower(plain)).toBeVisible();
 
   // The phone is the controller: same race, no board and no renderer download.
   await page.goto(campaign);await expect(tower(page)).toBeVisible();

@@ -1,5 +1,5 @@
 import {Component,OnDestroy,computed,effect,input,output,signal} from '@angular/core';
-import {apiUrl} from '../api-url';
+import {measureServerSkew,sharedOffset} from './server-clock';
 
 export interface PhaseTimelineEvent {atMs:number;lap:number|null;kind:string;cars:string[];text:string;spotlight?:boolean;holdMs?:number}
 export interface PhaseTimeline {phase:string;laps:number[];startsAtUtc:string;durationMs:number;events:PhaseTimelineEvent[];pausedAtUtc?:string|null;result:{classification:unknown[];revealedCalls:{teamId:string;entryId:string;call:string}[]}}
@@ -26,7 +26,7 @@ export class PhaseTimelineView implements OnDestroy {
  // Until the server clock is known, show nothing rather than a feed at the wrong moment.
  /** The offset every device shares. A host pause freezes it at pausedAt. */
  readonly sharedOffset=computed(()=>{const phase=this.timeline();if(!phase||!this.synced())return -1;
-  return phase.pausedAtUtc?Date.parse(phase.pausedAtUtc)-Date.parse(phase.startsAtUtc):this.now()+this.skewMs()-Date.parse(phase.startsAtUtc);});
+  return sharedOffset(phase.startsAtUtc,phase.pausedAtUtc,this.now(),this.skewMs());});
  /** A local replay runs on this device only and never passes the shared offset. */
  readonly offset=computed(()=>{const shared=this.sharedOffset(),from=this.replayFrom();return from===null?shared:Math.min(shared,this.now()-from);});
  readonly replaying=computed(()=>this.replayFrom()!==null);
@@ -45,8 +45,8 @@ export class PhaseTimelineView implements OnDestroy {
   if(from!==null&&now-from>=this.sharedOffset())this.replayFrom.set(null);if(!this.live()&&!this.replaying())clearInterval(this.timer);},200);}
  /** Device clocks drift; the server's clock is the shared reference for startsAt. */
  private async calibrate(id:string){
-  try{const sent=Date.now();const response=await fetch(apiUrl('/api/lobbies/'+id+'/phase-timeline'));if(!response.ok)throw new Error();const position=await response.json() as {serverTimeUtc:string};
-   const received=Date.now();this.skewMs.set(Date.parse(position.serverTimeUtc)-(sent+received)/2);}catch{/* Device clock remains the fallback. */}
+  // The device clock remains the fallback.
+  const skew=await measureServerSkew(id);if(skew!==null)this.skewMs.set(skew);
   this.synced.set(true);this.play();
  }
 }
