@@ -120,7 +120,11 @@ node node_modules/@playwright/test/cli.js test --config playwright.presentation-
 1. **At 1920x1080 the race board is below the fold.** On the TV route the Awaiting decisions and Phase feed panels sit above the board, which starts at about y=610 (lower during playback). A TV viewer must scroll to see the race. See [representative-tv-display.png](05/representative-tv-display.png), [dense-playing-tv-display.png](05/dense-playing-tv-display.png). Recommend a follow-up to put the board first on the TV layout.
 2. **Cars pile up at grid and finish.** On the start line the 22 cars overlap and cannot be told apart ([dense-playing-board-display.png](05/dense-playing-board-display.png)). The car list and tower stay exact, so no information is lost.
 3. **Car list hidden on narrow live screens.** At 360 px the visual car list is hidden while the board is live; it shows in fallback and after highlights.
-4. **Paddock board shows "Q3 · Locked" during the race.** Unrelated to this slice; worth a check.
+4. **Paddock board shows "Q3 · Locked" during the race.** Unrelated to this slice. Checked, not fixed:
+   - The label is `step · status` from the awaiting snapshot (`paddockStatus` in `campaign-page.ts`). The server builds it in `AwaitingStatus.Progress` (`src/backend/Game.Api/AwaitingStatus.cs`).
+   - A GET of `/api/lobbies/{id}/awaiting` at a race window returns `Race window 0`, so the server projection is correct once the lobby is `started`.
+   - Likely cause: the screen keeps the last pushed snapshot. Pushes come right after a `/api` POST, or from `AwaitingSweep` every 5 s. Qualifying moves to the race inside a scheduled wakeup (`/internal/wakeups`, or the fixture's clock jump), which is not a `/api` POST. So the board can show the qualifying label until the next sweep.
+   - Not proven in a browser, and no small fix is clearly right. A follow-up should reproduce it and decide whether wakeups should publish awaiting changes at once.
 5. **Initial bundle over budget** (478 kB vs 300 kB warning). Pre-existing.
 6. Fixture race has one phase only, so the "dense" scene is one busy phase (8 moments), not a long multi-phase race.
 
