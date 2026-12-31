@@ -1,7 +1,7 @@
 export type BoardQuality='full'|'reduced'|'fallback';
 
 /**
- * Frame-interval limits for the race board, from the S17 household-device measurements: headless software
+ * Frame-interval limits for the race board, from the household-device measurements: headless software
  * rendering holds a 33 ms median at 1920x1080, so a 30 fps screen keeps full graphics. A median above
  * `reducedAboveMs` halves render resolution and drops easing; still above `fallbackAboveMs` the scene gives way to
  * the car list.
