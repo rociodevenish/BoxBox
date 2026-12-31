@@ -16,10 +16,11 @@
      <div class="options">@for(entry of state.preset.packageLibrary;track entry.packageId+entry.version){
       <button type="button" class="option" [class.selected]="selected(entry)" [attr.aria-pressed]="selected(entry)" [attr.aria-label]="'Select '+entry.name+' v'+entry.version" [disabled]="!editable()||!entry.completed" (click)="selectPackage(entry)">
        <strong>{{entry.name}} v{{entry.version}}</strong>
-       <span class="effects">@for(change of entries(entry.strengths).slice(0,2);track change[0]){<span>{{label(change[0])}} +{{change[1]}}</span>}@for(change of entries(entry.compromises).slice(0,2);track change[0]){<span>{{label(change[0])}} {{change[1]}}</span>}@if(!entries(entry.strengths).length&&!entries(entry.compromises).length){<span>Balanced baseline</span>}</span>
+       <span class="effects">@for(change of shown(entry.strengths);track change[0]){<span>{{label(change[0])}} +{{change[1]}}</span>}@for(change of shown(entry.compromises);track change[0]){<span>{{label(change[0])}} {{change[1]}}</span>}@if(!entries(entry.strengths).length&&!entries(entry.compromises).length){<span>Balanced baseline</span>}</span>
       </button>}</div>
     </section></li>
     <li><section aria-label="Weekend Setup"><h3><span class="step">2</span>Weekend Setup</h3><p>One setup for both cars. Changes save as you choose. <span role="status" aria-label="Setup save state">{{saved()}}</span></p>
+     @if(full()){<div class="demands"><h4>Circuit demands</h4><ul aria-label="Circuit demands">@for(demand of entries(state.preset.circuit.demands);track demand[0]){<li>{{label(demand[0])}} <strong>{{demand[1]}} / 100</strong></li>}</ul><p>Authored circuit demand ratings. Practice feedback reads the same values.</p></div>}
      @for(axis of axes;track axis.key){<fieldset [disabled]="!editable()"><legend>{{axis.name}}</legend><div class="options">@for(name of axis.choices;track $index){<label class="option" [class.selected]="draft()?.[axis.key]===$index-2"><input type="radio" [name]="teamId()+'-'+axis.key" [checked]="draft()?.[axis.key]===$index-2" [attr.aria-label]="axis.name+': '+name" (change)="choice(axis.key,$index-2)" />{{name}}</label>}</div></fieldset>}
      @if(state.guidance?.recommendation;as recommendation){<p>{{recommendation.choiceExplanation}}</p><button class="action" type="button" (click)="useRecommendation()" [disabled]="!editable()">Use recommended setup</button>}
     </section></li>
