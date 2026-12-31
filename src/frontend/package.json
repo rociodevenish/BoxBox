@@ -21,6 +21,7 @@
     "@angular/compiler": "22.2.1",
     "@angular/core": "22.2.1",
     "@angular/platform-browser": "22.2.1",
+    "@babylonjs/core": "9.40.0",
     "@microsoft/signalr": "10.0.0",
     "firebase": "13.0.0",
     "qrcode": "1.5.4",

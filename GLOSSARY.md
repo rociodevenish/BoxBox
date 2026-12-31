@@ -50,6 +50,13 @@ _Avoid_: Campaign hub, Dashboard
 **Phase Timeline**:
 The ordered playback of a resolved qualifying or race phase, published once by the server with a start time and event offsets so every screen shows the same moment.
 
+**Race Board**:
+The TV's stylised 3D view of the circuit and cars during a race. It places cars only from the published timing snapshot, so it never shows more or other than the timing tower; a car list beside it remains when graphics fail.
+_Avoid_: Race scene, Track map
+
+**Circuit Layout**:
+A hand-authored, not-to-scale outline of one circuit, keyed by its track id, used only to draw the Race Board. Circuits without one share the generic layout. The simulation never reads it.
+
 **Spotlight**:
 A Phase Timeline event, an incident or overtake involving a player's car, that holds the banner during playback.
 
