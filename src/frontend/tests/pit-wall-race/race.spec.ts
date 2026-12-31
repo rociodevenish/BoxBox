@@ -132,7 +132,8 @@ test('Several players run a campaign race from the Pit Wall dock through a Safet
   }
   expect(safetyCar).toBeTruthy();expect(windows).toBeGreaterThanOrEqual(2);
 
-  await expect(tv.getByRole('button')).toHaveCount(0);
+  // The board's local highlight playback is the TV's only control.
+  await expect(tv.getByRole('button').filter({hasNotText:/^(Skip|Replay) highlights$/})).toHaveCount(0);
 
   // The old race routes send campaign devices to the Pit Wall.
   await ferrari.goto('/race/controller/'+weekend);await expect(ferrari).toHaveURL(campaign);

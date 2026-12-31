@@ -1,11 +1,13 @@
 import type {CircuitLayout} from './circuit-layouts';
+import type {Highlight,HighlightReel} from './highlights.model';
 
 /** The public timing fields the board may read for one car; nothing private or simulated. */
 export interface BoardCarInput {driverId:string;name:string;code:string;colour:string;position:number;completedLaps:number;progress:number;pitState:string}
-export interface RaceBoardInput {trackId:string|null;circuit:string;totalLaps:number;finished:boolean;cars:readonly BoardCarInput[]}
+/** `reelLive` is true while the outcome behind `reel` is still playing on the shared screens. */
+export interface RaceBoardInput {trackId:string|null;circuit:string;totalLaps:number;finished:boolean;cars:readonly BoardCarInput[];reel?:HighlightReel|null;reelLive?:boolean}
 export type BoardCarState='grid'|'on-track'|'pit-lane'|'retired'|'finished';
 /** A car as drawn: `point` is null when the car is off the board, as a retired car is. */
-export interface BoardCar {driverId:string;code:string;colour:string;state:BoardCarState;label:string;point:readonly [number,number]|null}
+export interface BoardCar {driverId:string;code:string;colour:string;state:BoardCarState;label:string;point:readonly [number,number]|null;highlighted:boolean}
 
 // Spacing, as a fraction of a lap, between grid slots and between finished cars lined up behind the line.
 const slot=.008;
@@ -51,6 +53,28 @@ export function boardCars(input:RaceBoardInput,layout:CircuitLayout):BoardCar[]{
   if(state==='grid'||state==='finished')point=pointAt(layout,-(car.position-1)*slot);
   else if(state==='on-track')point=pointAt(layout,car.progress);
   else if(state==='pit-lane'){const [entry,exit]=layout.pitLane,t=(pitting.indexOf(car)+1)/(pitting.length+1);point=[entry[0]+(exit[0]-entry[0])*t,entry[1]+(exit[1]-entry[1])*t];}
-  return {driverId:car.driverId,code:car.code,colour:car.colour,state,point,label:'P'+car.position+' · '+car.name+' · '+describe[state](car,input.totalLaps)};
+  return {driverId:car.driverId,code:car.code,colour:car.colour,state,point,label:'P'+car.position+' · '+car.name+' · '+describe[state](car,input.totalLaps),highlighted:false};
+ });
+}
+
+const pitMiddle=(layout:CircuitLayout):[number,number]=>{const [entry,exit]=layout.pitLane;return [(entry[0]+exit[0])/2,(entry[1]+exit[1])/2];};
+const illustrative=(car:BoardCar,point:BoardCar['point']):BoardCar=>({...car,point,highlighted:true,label:car.label+' · illustrative'});
+
+/**
+ * The board during one highlight. There are no recorded positions between snapshots, so a car a highlight moves is
+ * placed illustratively and labelled so; every other car keeps its exact published place.
+ */
+export function illustrate(cars:readonly BoardCar[],highlight:Highlight|null,layout:CircuitLayout,progress:(driverId:string)=>number):BoardCar[]{
+ if(!highlight)return [...cars];
+ const involved=new Set(highlight.cars);
+ return cars.map(car=>{
+  if(!involved.has(car.driverId))return car;
+  switch(highlight.kind){
+   case 'start':return illustrative(car,pointAt(layout,-highlight.cars.indexOf(car.driverId)*slot));
+   case 'overtake':return car.driverId===highlight.cars[0]&&highlight.cars[1]?illustrative(car,pointAt(layout,progress(highlight.cars[1])+slot)):{...car,highlighted:true};
+   case 'pit':return illustrative(car,pitMiddle(layout));
+   case 'retirement':return illustrative(car,null);
+   default:return {...car,highlighted:true};
+  }
  });
 }

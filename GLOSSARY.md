@@ -54,6 +54,10 @@ The ordered playback of a resolved qualifying or race phase, published once by t
 The TV's stylised 3D view of the circuit and cars during a race. It places cars only from the published timing snapshot, so it never shows more or other than the timing tower; a car list beside it remains when graphics fail.
 _Avoid_: Race scene, Track map
 
+**Highlight**:
+One supported moment the Race Board points at: the automatic start, a pass, a pit stop, a retirement, an incident, a Safety Car or a weather change, taken from the committed opening or Phase Timeline. A phase shows at most six and summarises the rest, or says when it was quiet. Car movement during a Highlight is illustrative; the board returns to the exact timing snapshot afterwards. Skip, replay and reduced motion show the same Highlight text and never change the race.
+_Avoid_: Animation, Replay event
+
 **Circuit Layout**:
 A hand-authored, not-to-scale outline of one circuit, keyed by its track id, used only to draw the Race Board. Circuits without one share the generic layout. The simulation never reads it.
 

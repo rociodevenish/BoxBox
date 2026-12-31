@@ -19,6 +19,7 @@ import type {ConstructorClaim,ConstructorLobby,LobbyPlayer} from '../shared/cons
 import {noTeamColour} from '../race/public-car';
 import {RaceBoard} from '../race-board/race-board';
 import type {RaceBoardInput} from '../race-board/race-board.model';
+import {openingReel,timelineReel,type OpeningResult} from '../race-board/highlights.model';
 interface Event {image?:CardImage;eventId:string;order:number;trackId:string;trackName:string;trackSlug:string;eventName?:string;weekendStart?:string;weekendEnd?:string;summary?:string}
 interface CreditEntry {commandId:string;credits:number;reason:string;personId:string|null;version:string|null;eventId:string|null}
 interface EconomyTeam {personnelNames:Record<string,string>;teamId:string;balance:number;configuration:{version:string;creditsPerEvent:number};ledger:CreditEntry[]}
@@ -32,7 +33,7 @@ interface PreparationReadiness {sessionId:string;revision:number;lifecycle:strin
 interface QualifyingRank {position:number;entryId:string;teamId:string;status:string;timeMilliseconds:number|null}
 interface QualifyingProgress {sessionId:string;revision:number;session:string;lifecycle:string;paused?:boolean;suitability?:{compound:string;assessment:string}[]|null;windowRevision?:number;teams:{teamId:string;locked:boolean}[];drivers?:{entryId:string;name:string;teamId:string}[];results?:{session:string;ranking:QualifyingRank[]}[];grid?:QualifyingRank[];weather?:Weather|null;timeline?:PhaseTimeline|null}
 interface RaceCar {driverId:string;name:string;teamId:string;position:number;completedLaps:number;progress:number;gapToAhead:PublicGap;compound:TyreCompound;tyreAge:number;pitState:string;eligibleAtFinish:boolean|null;completedPitStops:number;isFastestLap:boolean}
-interface RaceProgress {sessionId:string;revision:number;phase:number;lifecycle:string;readiness:{teamId:string;locked:boolean}[]|null;leaderLap:number;totalLaps:number;weather?:Weather|null;paused?:boolean;windowRevision?:number;classification?:RaceCar[];safetyCar?:{driverId:string;incident:string}|null;weatherReaction?:{safetyCarActive:boolean}|null;timeline?:PhaseTimeline|null}
+interface RaceProgress {sessionId:string;revision:number;phase:number;lifecycle:string;readiness:{teamId:string;locked:boolean}[]|null;leaderLap:number;totalLaps:number;weather?:Weather|null;paused?:boolean;windowRevision?:number;classification?:RaceCar[];safetyCar?:{driverId:string;incident:string}|null;weatherReaction?:{safetyCarActive:boolean}|null;timeline?:PhaseTimeline|null;opening?:OpeningResult|null}
 interface AwaitingTeam {teamId:string;constructorName:string;step:string;status:'Locked'|'Deciding'|'Idle';idleSeconds:number;idleSinceUtc:string|null}
 interface Awaiting {sessionId:string;revision:number;stage:string;waitingOn:string[];teams:AwaitingTeam[]}
 export interface PitWall {round:number;country:string;circuit:string;image:string|null;mode:'Paddock'|'Live'|'Result';step:number;detail:string;now:string;traits:string[];between?:SeasonRound[]}
@@ -154,7 +155,10 @@ export class CampaignPage {
   return {phase:race.phase+1,leaderLap:race.leaderLap,totalLaps:race.totalLaps,gapReference:'ahead',compact:true,rows:rows.map(car=>({position:car.position,driver:{id:car.driverId,code:this.car(car.driverId)?.code??car.name,name:car.name,team:{name:this.teamName(car.teamId),accent:this.car(car.driverId)?.colour??noTeamColour}},gap:car.gapToAhead,compound:car.compound,tyreAge:car.tyreAge,completedLaps:car.completedLaps,eligibleAtFinish:car.eligibleAtFinish,completedPitStops:car.completedPitStops,isFastestLap:car.isFastestLap,stopStatus:car.pitState==='in-pit-lane'?'in-pit-lane':'on-track'}))};}
  /** The shared display's board reads the same rows as the tower, so it never runs ahead of it. */
  readonly raceBoard=computed<RaceBoardInput|null>(()=>{const race=this.raceProgress(),rows=this.raceShown()??race?.classification,season=this.campaign();if(!this.tv||!race||!rows?.length||!season)return null;const event=season.calendar[season.eventIndex];
-  return {trackId:event?.trackId??null,circuit:this.pitWall()?.circuit??event?.trackName??'',totalLaps:race.totalLaps,finished:race.lifecycle==='finished'&&rows===race.classification,cars:rows.map(car=>({driverId:car.driverId,name:car.name,code:this.car(car.driverId)?.code??car.name,colour:this.car(car.driverId)?.colour??noTeamColour,position:car.position,completedLaps:car.completedLaps,progress:car.progress,pitState:car.pitState}))};});
+  // The start has no Phase Timeline, so its highlight plays only while the opening result is the latest outcome.
+  const reel=race.timeline?timelineReel(race.sessionId,race.timeline):race.opening?openingReel(race.sessionId,race.opening):null;
+  const reelLive=race.timeline?this.raceTimelineEnded()!==race.timeline.startsAtUtc:race.lifecycle==='phase-result';
+  return {trackId:event?.trackId??null,circuit:this.pitWall()?.circuit??event?.trackName??'',totalLaps:race.totalLaps,finished:race.lifecycle==='finished'&&rows===race.classification,reel,reelLive,cars:rows.map(car=>({driverId:car.driverId,name:car.name,code:this.car(car.driverId)?.code??car.name,colour:this.car(car.driverId)?.colour??noTeamColour,position:car.position,completedLaps:car.completedLaps,progress:car.progress,pitState:car.pitState}))};});
  timelineOwnCars(timeline:PhaseTimeline){if(this.tv)return [];const own=this.controlledTeams();return (timeline.result.classification as {entryId:string;teamId:string}[]).filter(row=>own.includes(row.teamId)).map(row=>row.entryId);}
  ownCars(){const own=this.controlledTeams();return (this.raceProgress()?.classification??[]).filter(car=>own.includes(car.teamId)).map(car=>car.driverId);}
  /** The last resolved window: kept on screen while the next one is open, and its calls arrive once playback ends. */

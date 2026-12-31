@@ -45,7 +45,7 @@ export class RaceScene {
     paint.diffuseColor=Color3.FromHexString(/^#[0-9a-f]{6}$/i.test(car.colour)?car.colour:'#9aa5b1');paint.emissiveColor=paint.diffuseColor.scale(.35);mesh.material=paint;mesh.position=target.clone();
     drawn={mesh,target};this.cars.set(car.driverId,drawn);
    }
-   drawn.target=target;
+   drawn.target=target;drawn.mesh.scaling.setAll(car.highlighted?1.6:1);
   }
   for(const [id,car] of this.cars)if(!shown.has(id)){car.mesh.dispose();this.cars.delete(id);}
  }

@@ -25,7 +25,7 @@ public static class PhaseTimelines
     public const int FeedGapMs=700;
     public const int SpotlightHoldMs=3000;
     public const string Pace="pace";
-    private static readonly HashSet<string> SpotlightKinds=["incident","overtake"];
+    private static readonly HashSet<string> SpotlightKinds=["incident","retirement","overtake"];
 
     public static PhaseTimeline Build(string phase,IReadOnlyList<int> laps,DateTimeOffset startsAt,IEnumerable<PhaseBeat> beats,IReadOnlySet<string> playerCars,PhaseTimelineResult result)
     {

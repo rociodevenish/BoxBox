@@ -111,7 +111,7 @@ public sealed partial class SessionCoordinator
         RaceEventKind.Overtake when item.OtherDriverId is {} other=>new("overtake",[item.DriverId,other],$"{name(item.DriverId)} passes {name(other)}"),
         RaceEventKind.TyreChanged=>new("pit",[item.DriverId],$"{name(item.DriverId)} pits for {item.Compound}"),
         RaceEventKind.Spin or RaceEventKind.Contact or RaceEventKind.MechanicalFailure=>new("incident",[item.DriverId],$"{name(item.DriverId)}: {Words(item.Kind.ToString())}"),
-        RaceEventKind.Retirement=>new("incident",[item.DriverId],$"{name(item.DriverId)} retires"),
+        RaceEventKind.Retirement=>new("retirement",[item.DriverId],$"{name(item.DriverId)} retires"),
         RaceEventKind.LockUp=>new("lock-up",[item.DriverId],$"{name(item.DriverId)} locks up"),
         _=>null
     };
