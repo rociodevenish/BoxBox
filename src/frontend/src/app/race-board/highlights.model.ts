@@ -10,7 +10,8 @@ export interface Highlight {id:string;kind:HighlightKind;atMs:number;lap:number|
  * a reel without `startsAtUtc` plays on this screen's clock from when it is first seen.
  */
 export interface HighlightReel {key:string;clock:string;durationMs:number;timelineBound:boolean;startsAtUtc:string|null;pausedAtUtc:string|null;highlights:readonly Highlight[]}
-export interface OpeningResult {version:string;cars:readonly {entryId:string;name:string;gridPosition:number;position:number;positionsGained:number}[]}
+/** `startsAtUtc` is the server time the opening was committed; older saved openings have none. */
+export interface OpeningResult {version:string;startsAtUtc?:string|null;cars:readonly {entryId:string;name:string;gridPosition:number;position:number;positionsGained:number}[]}
 
 /** Most highlights one phase shows; anything denser is summarised so playback stays bounded. */
 export const maxHighlights=6;
@@ -22,13 +23,16 @@ const priority:Partial<Record<HighlightKind,number>>={'safety-car':0,weather:1,r
 /** The DOM line for a highlight; the board shows the same words whether it plays, skips or replays. */
 export const highlightLine=(highlight:Highlight)=>(highlight.lap?'Lap '+highlight.lap+' · ':'')+labels[highlight.kind]+' · '+highlight.text;
 
-/** The automatic start, from the recorded grid and the opening boundary order. Its version alone is not unique, so the race's session keys it. */
+/**
+ * The automatic start, from the recorded grid and the opening boundary order. Its version alone is not unique, so the
+ * race's session keys it. It plays on the shared server clock from when the opening was committed, so a reload resumes it.
+ */
 export function openingReel(sessionId:string,opening:OpeningResult):HighlightReel{
  const key='opening:'+sessionId+':'+opening.version;
  const order=[...opening.cars].sort((a,b)=>a.position-b.position),leader=order[0];
  const gainer=[...order].sort((a,b)=>b.positionsGained-a.positionsGained||a.position-b.position)[0];
  const text='Lights out · '+leader.name+' leads from grid '+leader.gridPosition+(gainer&&gainer.positionsGained>0?' · '+gainer.name+' gains '+gainer.positionsGained:'');
- return {key,clock:key,durationMs:openingMs,timelineBound:false,startsAtUtc:null,pausedAtUtc:null,highlights:[{id:key,kind:'start',atMs:0,lap:null,cars:[...order].sort((a,b)=>a.gridPosition-b.gridPosition).map(car=>car.entryId),text}]};
+ return {key,clock:key,durationMs:openingMs,timelineBound:false,startsAtUtc:opening.startsAtUtc??null,pausedAtUtc:null,highlights:[{id:key,kind:'start',atMs:0,lap:null,cars:[...order].sort((a,b)=>a.gridPosition-b.gridPosition).map(car=>car.entryId),text}]};
 }
 
 /**

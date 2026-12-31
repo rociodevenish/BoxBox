@@ -5,10 +5,12 @@ namespace Game.Application;
 
 public sealed record OpeningCar(string EntryId,string Name,string Slug,string TeamId,int GridPosition,int Position,int PositionsGained,
  [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] CardImage? Image=null);
-public sealed record PublicOpening(string Version,string Boundary,IReadOnlyList<OpeningCar> Cars);
+/// <param name="StartsAtUtc">Server time the opening was committed: the shared clock its presentation plays on. Null for openings saved before it was recorded.</param>
+public sealed record PublicOpening(string Version,string Boundary,IReadOnlyList<OpeningCar> Cars,DateTimeOffset? StartsAtUtc=null);
 
 public sealed partial class SessionCoordinator
 {
+    private const string OpeningStartsAtKey="opening-starts-at";
     private static bool IsOpeningPresentation(Session session)=>session.OpeningReplay is not null&&session.Presentation?.Cursor==session.ModuleState.GetValueOrDefault("opening-presentation")&&session.Lifecycle=="phase-result";
     private static PublicOpening? ProjectOpening(Session session)
     {
@@ -20,7 +22,8 @@ public sealed partial class SessionCoordinator
         var opening=AutomaticRaceStart.Replay(replay).Opening;
         return session.OpeningSummary=new(replay.Input.ModelVersion,opening.WeatherReaction is {} weather?$"Weather reaction at {weather.Time:F1}s":opening.Interruption is {} incident?$"Safety Car at {incident.Time:F1}s":"Leader lap 1 crossing",opening.Classification.Select(c=>new OpeningCar(c.DriverId,
             source[c.DriverId].Source.Driver.Name,source[c.DriverId].Source.Driver.Slug,source[c.DriverId].Source.TeamId,
-            grid[c.DriverId],c.Position,grid[c.DriverId]-c.Position,source[c.DriverId].Source.Driver.Presentation?.Image)).ToArray());
+            grid[c.DriverId],c.Position,grid[c.DriverId]-c.Position,source[c.DriverId].Source.Driver.Presentation?.Image)).ToArray(),
+            session.ModuleState.TryGetValue(OpeningStartsAtKey,out var startsAt)?DateTimeOffset.Parse(startsAt,System.Globalization.CultureInfo.InvariantCulture):null);
     }
     private void CreateOpening(Lobby lobby,QualifyingState qualifying,IReadOnlyList<QualifyingRank> grid)
     {
@@ -51,6 +54,7 @@ public sealed partial class SessionCoordinator
             $"Automatic standing start · {changes} cars changed position. Exact order at the leader's lap 1 crossing.");
         session.PresentationPhases[session.Presentation.Cursor]=0;
         session.ModuleState["opening-presentation"]=session.Presentation.Cursor;
+        session.ModuleState[OpeningStartsAtKey]=clock.GetUtcNow().ToString("O",System.Globalization.CultureInfo.InvariantCulture);
         if(start.Opening.Interruption is {} incident)
         {
             session.Events=start.Opening.Events.Where(item=>item.Kind is RaceEventKind.Spin or RaceEventKind.Contact or RaceEventKind.MechanicalFailure or RaceEventKind.Retirement)
