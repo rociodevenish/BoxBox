@@ -6,3 +6,4 @@ label.option{display:flex;align-items:center;position:relative;max-width:none}fi
 .practice{margin-top:12px;border:1px solid #394559}.practice ul{margin:6px 0;padding-left:18px}.tested{color:#b6c5d9;font-size:.85rem}.suggestion{padding:8px 10px;border-left:3px solid #85e3ce;background:#183534}
 .summary{display:grid;gap:4px}
 @media(max-width:600px){.option{flex:1 1 calc(50% - 8px)}.checklist section{padding:12px}}
+.demands ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 16px;margin:6px 0;padding:0}.demands li{display:flex;justify-content:space-between;gap:8px;font-size:.9rem}

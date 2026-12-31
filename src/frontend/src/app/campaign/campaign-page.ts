@@ -11,13 +11,14 @@ import type {PublicClassification,PublicGap,TyreCompound} from '../ui/timing/pub
 import {PhaseResultCard,type ResultRow} from '../ui/phase-result-card';
 import {ContentCardViewModel,PersonnelPresentation,FrozenDriver,CardImage,personnelCard,imageUrl,attributeLabel,legacyCircuitImage,circuitCountry} from '../ui/content-card.model';
 import portraits from '../../../public/portraits/manifest.json';
-import {Component,ElementRef,computed,effect,signal,untracked,viewChild} from '@angular/core';
+import {Component,ElementRef,computed,effect,inject,signal,untracked,viewChild} from '@angular/core';
 import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
 import {HubConnection,HubConnectionBuilder} from '@microsoft/signalr';
 import type {ConstructorClaim,ConstructorLobby,LobbyPlayer} from '../shared/constructor-claim';
 import {noTeamColour} from '../race/public-car';
 import {RaceBoard} from '../race-board/race-board';
+import {DetailViewSetting,DetailViewToggle} from '../ui/detail-view';
 import type {RaceBoardInput} from '../race-board/race-board.model';
 import {openingReel,timelineReel,type OpeningResult} from '../race-board/highlights.model';
 interface Event {image?:CardImage;eventId:string;order:number;trackId:string;trackName:string;trackSlug:string;eventName?:string;weekendStart?:string;weekendEnd?:string;summary?:string}
@@ -57,10 +58,11 @@ interface ConstructionRecommendation {version:string;optionIds:string[];cost:num
 interface ConstructionTeam {recommendation?:ConstructionRecommendation|null;confirmed:{id:string;cost:number;finalRevision:number;commandId:string}|null;teamId:string;catalogue:{version:string;sourceVersion:string;mappingVersion:string;categories:{id:string;label:string;options:ConstructionOption[]}[]};draft:{revision:number;optionIds:string[]};preview:{cost:number;balance:number;remainingCredits:number;affordable:boolean;ratings:Record<string,number>;groups:Record<string,number>;driverFits:{driverId:string;name:string;compatibility:number;description:string}[];tracks:{trackId:string;name:string;strengths:string[];compromises:string[];demandSummary:string}[];explanation:string}}
 type Display=Pick<Campaign,'campaignId'|'campaignName'|'lifecycle'|'contentVersion'|'calendar'|'teams'|'eventIndex'|'weekendId'|'readiness'|'nextPreparation'|'constructionReadiness'|'development'|'results'>&{revision:number;rostersReady:boolean;standings:Campaign['standings']|null};
 interface Joined {campaign:Campaign;weekend:{lobby:ConstructorLobby;membership:{deviceId:string;playerId:string;isHost:boolean}}}
-@Component({selector:'app-campaign-page',imports:[UserNavigation,ContentCard,PreparationWorkbench,RaceControl,PhaseTimelineView,QualifyingDock,RaceDock,TimingTower,PhaseResultCard,RaceBoard],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
+@Component({selector:'app-campaign-page',imports:[UserNavigation,ContentCard,PreparationWorkbench,RaceControl,PhaseTimelineView,QualifyingDock,RaceDock,TimingTower,PhaseResultCard,RaceBoard,DetailViewToggle],templateUrl:'./campaign-page.html',styleUrl:'./campaign-page.css'})
 export class CampaignPage {
  /** The shared-screen Pit Wall: anonymous, read-only, and without host controls or any device's own team. */
  readonly tv=/^\/campaigns\/[^/]+\/tv$/.test(location.pathname);
+ readonly fullDetail=inject(DetailViewSetting).full;
  readonly constructorClaims=signal<ConstructorClaim[]>([]);readonly ownPlayer=signal('');readonly isHost=signal(false);readonly lobbyLifecycle=signal('lobby');readonly lobbyConnection=signal('Connecting');
  readonly qualifyingProgress=signal<QualifyingProgress|null>(null);readonly endedTimeline=signal('');private readonly keptTimeline=signal<PhaseTimeline|null>(null);readonly raceProgress=signal<RaceProgress|null>(null);
  // Keys are "Kind:sessionId" so each stream maps onto a Subscribe<Kind>/Unsubscribe<Kind> hub pair.

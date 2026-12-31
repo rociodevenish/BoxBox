@@ -8,7 +8,7 @@
  <dl>@for(fact of card().facts;track fact.label){<div [class.wide]="fact.wide"><dt>{{fact.label}}</dt><dd>{{fact.value}}@if(fact.state){<small>{{fact.state}}</small>}</dd></div>}</dl>
  @if(card().preferences?.length){<div class="preferences" aria-label="Preferences">@for(preference of card().preferences;track preference){<span>Prefers: {{preference}}</span>}</div>}
  @for(note of card().notes??[];track $index){<p class="note">{{note}}</p>}
- @if(card().details?.length){<details><summary>Detailed attributes and effect scope</summary><dl>@for(fact of card().details;track fact.label){<div><dt>{{fact.label}}</dt><dd>{{fact.value}}@if(fact.state){<small>{{fact.state}}</small>}</dd></div>}</dl></details>}
+ @if(card().details?.length){<details [open]="full()"><summary>Detailed attributes and effect scope</summary><dl>@for(fact of card().details;track fact.label){<div><dt>{{fact.label}}</dt><dd>{{fact.value}}@if(fact.state){<small>{{fact.state}}</small>}</dd></div>}</dl></details>}
  <div class="actions"><ng-content /></div>
  </div>
 </section>

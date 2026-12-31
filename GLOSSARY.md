@@ -89,6 +89,10 @@ The public list of human teams in the current stage with each one's status: Lock
 **Develop Bench**:
 The between-rounds Pit Wall view where a player funds one Development Opportunity, or skips, for each controlled team before the host starts the next round.
 
+**Detail View**:
+A device's choice of Simple or Full presentation on the Pit Wall. Simple shows headline groups; Full adds the supported detailed attributes, demand breakdowns and inactive-effect labels from the same observed state. Switching changes no draft, lock, help level or decision, and grants no hidden information.
+_Avoid_: Expert mode, Advanced view
+
 **Reference Drawer**:
 The Pit Wall drawer that holds the calendar, standings, credits, settings and round reports, out of the way of the current stage.
 
