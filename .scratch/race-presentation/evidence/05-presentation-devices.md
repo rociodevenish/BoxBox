@@ -82,7 +82,15 @@ Tier choice is automatic. There is no user setting.
 | --- | --- | ---: | ---: | --- | ---: |
 | Race phase 0 | 2-6 | 15 | 8 | 5-6 highlights + busy summary ("2 more moments over laps 2–6 in the phase feed") | 10.5 s |
 
-Total highlight time for the race: **10.5 s**. The cap is `maxHighlights = 6` per phase, so a phase cannot run longer however busy it is. Skip ends it at once. Replay repeats the same bounded run.
+Total highlight time for this race phase: **10.5 s**.
+
+What sets the bound:
+
+- `maxHighlights = 6` (`src/frontend/src/app/race-board/highlights.model.ts`) caps only how many highlights the board shows. It does not cap time.
+- The phase duration is the backend timeline's `durationMs`. `PhaseTimelines.Build` (`src/backend/Game.Application/PhaseTimeline.cs`) adds `FeedGapMs = 700` ms for each feed event and `SpotlightHoldMs = 3000` ms for each spotlight (an incident, retirement or overtake that involves a player car). So the bound is `700 × feed events + 3000 × spotlights`. It grows with the number of public moments in the phase; no fixed ceiling applies.
+- The race-start highlight is a fixed `openingMs = 4000` ms (same model file).
+
+Skip ends a run at once. Replay repeats the same run.
 
 ## What the test checks
 
