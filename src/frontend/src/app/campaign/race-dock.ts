@@ -1,5 +1,5 @@
 import {Component,computed,input} from '@angular/core';
-import {FrozenDriver,portraitUrl} from '../ui/content-card.model';
+import {FrozenDriver,frozenDriverCard,portraitUrl} from '../ui/content-card.model';
 import {identityCard} from '../ui/driver-card.model';
 import {CallDock,DockCall,DockCar,DockDecision} from '../ui/call-dock';
 import {TeamDock} from './team-dock';
@@ -16,7 +16,7 @@ export class RaceDock extends TeamDock<TeamSnapshot> {
  protected readonly unavailable='Race unavailable.';
  readonly round=computed(()=>{const state=this.team();return state?state.phase+'|'+(state.windowKind??''):'';});
  readonly cars=computed<DockCar[]>(()=>{const state=this.team();if(!state||state.lifecycle!=='awaiting-decisions'||(state.controlStatus&&state.controlStatus.mode!=='Human'))return [];
-  return this.eligible(state).map(car=>({entryId:car.driverId,name:car.card?.name??car.driverId,card:identityCard(car.driverId,car.card?.name??car.driverId,portraitUrl(car.card?.presentation?.image,car.card?.slug),car.card?.presentation?.image?.objectPosition,this.numbers().get(car.driverId)),decisions:this.decisions(state,car)}));});
+  return this.eligible(state).map(car=>({entryId:car.driverId,name:car.card?.name??car.driverId,card:identityCard(car.driverId,car.card?.name??car.driverId,portraitUrl(car.card?.presentation?.image,car.card?.slug),car.card?.presentation?.image?.objectPosition,this.numbers().get(car.driverId)),detail:car.card?frozenDriverCard(car.card):undefined,decisions:this.decisions(state,car)}));});
  async lock(calls:DockCall[]){
   const team=this.team();if(!team)return;
   const value=(car:string,decision:string)=>calls.find(call=>call.entryId===car&&call.decisionId===decision)?.value;

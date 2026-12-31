@@ -1,7 +1,8 @@
-import {Component,effect,input,signal,untracked} from '@angular/core';
+import {Component,effect,inject,input,signal,untracked} from '@angular/core';
 import type {User} from 'firebase/auth';
 import {apiUrl} from '../api-url';
 import {attributeLabel} from '../ui/content-card.model';
+import {DetailViewSetting} from '../ui/detail-view';
 interface Setup {aero:number;mechanical:number;tyres:number}
 interface Selection {packageId:string;version:number}
 interface Assessment {sessionNumber?:number;package?:Selection;packageName?:string;setup:Setup;circuitFeedback:string;drivers:{driverId:string;name:string;fit:string;confidence:string;feedback:string}[]}
@@ -19,6 +20,7 @@ export class PreparationWorkbench {
  /** Public preparation revision; a change means automation or another device may have moved this team. */
  readonly revision=input(-1);
  readonly team=signal<TeamSnapshot|null>(null);readonly draft=signal<Setup|null>(null);readonly busy=signal(false);readonly error=signal('');readonly saved=signal('');
+ readonly full=inject(DetailViewSetting).full;
  readonly pending=signal<{kind:Kind;command:Command&Record<string,unknown>}|null>(null);
  readonly axes=[{key:'aero' as const,name:'Aero',choices:['Speed','Speed bias','Balanced','Downforce bias','Downforce']},{key:'mechanical' as const,name:'Mechanical',choices:['Responsive','Responsive bias','Balanced','Stable bias','Stable']},{key:'tyres' as const,name:'Tyres',choices:['Warm-Up','Warm-Up bias','Balanced','Preservation bias','Preservation']}];
  private generation=0;
@@ -30,6 +32,8 @@ export class PreparationWorkbench {
  selected(entry:PackageVersion){const chosen=this.team()?.preset.selectedPackage;return chosen?.packageId===entry.packageId&&chosen.version===entry.version;}
  selectedPackage(){const team=this.team();return team?.preset.packageLibrary.find(entry=>this.selected(entry));}
  entries(values:Record<string,number>){return Object.entries(values);}
+ /** Simple shows the first two effects each way; Full shows them all. */
+ shown(values:Record<string,number>){const all=this.entries(values);return this.full()?all:all.slice(0,2);}
  label=attributeLabel;
  setupText(setup:Setup){return this.axes.map(axis=>axis.name+': '+axis.choices[setup[axis.key]+2]).join(' · ');}
  /** One Aero step toward the circuit's heavier demand, matching the circuit read the practice feedback gives. */

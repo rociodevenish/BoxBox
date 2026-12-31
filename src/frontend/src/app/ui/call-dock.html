@@ -6,6 +6,12 @@
   <ul class="cars" aria-label="Cars">@for(car of cars();track car.entryId){
    <li class="car" [attr.aria-label]="car.name">
     <app-driver-card [driver]="car.card" variant="identity" [embedded]="true" />
+    @if(full()&&car.detail;as detail){<div class="detail" role="group" [attr.aria-label]="car.name+' detail'">
+     <dl class="groups">@for(group of groups;track group){<div><dt>{{group}}</dt><dd>{{detail.attributes[group]===null?'Not rated':detail.attributes[group]+' / 5'}}</dd></div>}</dl>
+     <details open><summary>Detailed attributes</summary><dl>@for(item of detail.details;track item.label){<div><dt>{{item.label}}</dt><dd>{{item.displayValue}} / {{item.scale}}@if(item.state){<small>{{item.state}}</small>}</dd></div>}</dl></details>
+     @if(detail.preferences.length){<p class="preferences">Prefers: {{detail.preferences.join(' · ')}}</p>}
+     @if(detail.effectScope){<p class="scope">{{detail.effectScope}}</p>}
+    </div>}
     @for(decision of car.decisions;track decision.id){<fieldset [disabled]="busy()"><legend>{{decision.label}}</legend><div class="options">@for(option of decision.options;track option.value){
      <label class="option" [class.selected]="chosen(car.entryId,decision.id)===option.value" [class.risky]="!!option.warning">
       <input type="radio" [name]="car.entryId+'-'+decision.id" [checked]="chosen(car.entryId,decision.id)===option.value" [attr.aria-label]="car.name+' '+decision.label+': '+option.label" (change)="choose(car.entryId,decision.id,option.value)" />

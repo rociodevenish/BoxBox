@@ -61,6 +61,8 @@ public sealed partial class QualifyingTests
         var opening=(await client.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;
         Assert.Equal("phase-result",opening.Lifecycle);Assert.Equal(0,opening.Phase);Assert.Equal(1,opening.LeaderLap);
         Assert.NotNull(opening.PresentationDeadlineUtc);Assert.Equal(22,opening.Opening!.Cars.Count);
+        // The opening's highlight plays on the server clock from the moment it was committed, so a reload resumes it.
+        Assert.Equal(opening.ServerTimeUtc,opening.Opening.StartsAtUtc);
         Assert.Contains(opening.Classification,c=>c.CompletedLaps==0&&c.Progress>0);
         var mclaren=opening.Classification.Where(c=>c.TeamId=="team-01").OrderBy(c=>c.Number).ToArray();
         Assert.Equal([("NOR",1),("PIA",81)],mclaren.Select(c=>(c.Code,c.Number)).ToArray());Assert.All(mclaren,c=>Assert.Equal("#FF8000",c.Colour));
@@ -69,6 +71,7 @@ public sealed partial class QualifyingTests
         var before=await client.GetStringAsync($"/api/sessions/{id}");
         await using var restarted=Server(store,clock,new CapturedWakeups());using var recovered=restarted.CreateClient();recovered.DefaultRequestHeaders.Authorization=new("Bearer",token);
         var saved=(await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;
+        Assert.Equal(opening.Opening.StartsAtUtc,saved.Opening!.StartsAtUtc);
         Assert.True(saved.Paused);Assert.Equal(opening.RaceTime,saved.RaceTime);Assert.Equal(System.Text.Json.JsonSerializer.Serialize(opening.Classification),System.Text.Json.JsonSerializer.Serialize(saved.Classification));
         (await recovered.PostAsJsonAsync($"/api/lobbies/{id}/resume",new{})).EnsureSuccessStatusCode();
         var continuing=(await recovered.GetFromJsonAsync<PublicSnapshot>($"/api/sessions/{id}"))!;

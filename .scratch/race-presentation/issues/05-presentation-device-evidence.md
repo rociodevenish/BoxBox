@@ -6,14 +6,14 @@
 
 **Blocked by:** 04: Recover playback and adopt the full circuit assets; full-calendar-content 05.
 
-**Status:** ready-for-agent
+**Status:** implemented locally, not yet reviewed or merged; real phone, tablet and TV checks and viewing distance pending a human. See [evidence](../evidence/05-presentation-devices.md).
 
 ## Acceptance criteria
 
-- [ ] Exercise real committed events, skip/replay/reduced motion, view/draft preservation, graphics failure and reconnect via browser-observable state.
-- [ ] Capture representative circuit/dense-event screenshots or videos with dimensions, hardware and viewing-distance findings; verify real assets and readable DOM alternatives.
-- [ ] Measure load size, frame time and memory to choose documented quality tiers/fallbacks; record bounded presentation duration without tight hardware unit-test assertions.
-- [ ] Verify this slice through the parent spec-approved public API/SignalR or public domain/simulation boundary as appropriate, with focused browser coverage for user interaction and persistence/retry checks for durable transitions.
+- [x] Exercise real committed events, skip/replay/reduced motion, view/draft preservation, graphics failure and reconnect via browser-observable state.
+- [ ] Capture representative circuit/dense-event screenshots or videos with dimensions, hardware and viewing-distance findings; verify real assets and readable DOM alternatives. *(Headless screenshots, dimensions, hardware and DOM alternatives done; viewing distance and real devices pending a human.)*
+- [x] Measure load size, frame time and memory to choose documented quality tiers/fallbacks; record bounded presentation duration without tight hardware unit-test assertions. *(Measured on one development machine in headless Chromium; tier limits need checking on real devices.)*
+- [x] Verify this slice through the parent spec-approved public API/SignalR or public domain/simulation boundary as appropriate, with focused browser coverage for user interaction and persistence/retry checks for durable transitions.
 
 ## Spec and supplied content
 

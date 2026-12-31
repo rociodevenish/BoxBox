@@ -50,6 +50,17 @@ _Avoid_: Campaign hub, Dashboard
 **Phase Timeline**:
 The ordered playback of a resolved qualifying or race phase, published once by the server with a start time and event offsets so every screen shows the same moment.
 
+**Race Board**:
+The TV's stylised 3D view of the circuit and cars during a race. It places cars only from the published timing snapshot, so it never shows more or other than the timing tower; a car list beside it remains when graphics fail.
+_Avoid_: Race scene, Track map
+
+**Highlight**:
+One supported moment the Race Board points at: the automatic start, a pass, a pit stop, a retirement, an incident, a Safety Car or a weather change, taken from the committed opening or Phase Timeline. A phase shows at most six and summarises the rest, or says when it was quiet. Car movement during a Highlight is illustrative; the board returns to the exact timing snapshot afterwards. Skip, replay and reduced motion show the same Highlight text and never change the race. Highlights from a Phase Timeline follow its shared clock, so they hold during a host pause and a reload resumes at the same moment.
+_Avoid_: Animation, Replay event
+
+**Circuit Layout**:
+A hand-authored, not-to-scale outline of one circuit in its racing direction, keyed by its track id, used only to draw the Race Board. Every calendar circuit has one; any other id gets the generic layout. The simulation never reads it.
+
 **Spotlight**:
 A Phase Timeline event, an incident or overtake involving a player's car, that holds the banner during playback.
 
@@ -77,6 +88,10 @@ The public list of human teams in the current stage with each one's status: Lock
 
 **Develop Bench**:
 The between-rounds Pit Wall view where a player funds one Development Opportunity, or skips, for each controlled team before the host starts the next round.
+
+**Detail View**:
+A device's choice of Simple or Full presentation on the Pit Wall. Simple shows headline groups; Full adds the supported detailed attributes, demand breakdowns and inactive-effect labels from the same observed state. Switching changes no draft, lock, help level or decision, and grants no hidden information.
+_Avoid_: Expert mode, Advanced view
 
 **Reference Drawer**:
 The Pit Wall drawer that holds the calendar, standings, credits, settings and round reports, out of the way of the current stage.

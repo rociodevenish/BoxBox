@@ -1,6 +1,8 @@
 import type {PublicState} from './race-session';
 import type {PublicDriverIdentity} from '../ui/timing/public-classification.model';
 export type PublicCar=PublicState['classification'][number];
+/** Where a car is in the race, as the public timing snapshot reports it. */
+export type PitState='on-track'|'in-pit-lane'|'retired';
 /** Stripe for a team outside the authored constructors. */
 export const noTeamColour='var(--color-border)';
 /** Laboratory drivers have no authored identity, so they keep the label of their entry. */

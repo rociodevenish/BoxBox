@@ -1,3 +1,4 @@
+using Game.Domain;
 using System.Text.Json.Serialization;
 namespace Game.Application;
 
@@ -25,8 +26,19 @@ public static class PhaseTimelines
     public const int FeedGapMs=700;
     public const int SpotlightHoldMs=3000;
     public const string Pace="pace";
-    private static readonly HashSet<string> SpotlightKinds=["incident","overtake"];
+    private static readonly HashSet<string> SpotlightKinds=["incident","retirement","overtake"];
 
+    /// <summary>The public timeline moment a race event becomes, or null when the room does not see it.</summary>
+    public static PhaseBeat? RaceBeat(RaceEvent item,Func<string,string> name)=>item.Kind switch
+    {
+        RaceEventKind.Overtake when item.OtherDriverId is {} other=>new("overtake",[item.DriverId,other],$"{name(item.DriverId)} passes {name(other)}"),
+        RaceEventKind.TyreChanged=>new("pit",[item.DriverId],$"{name(item.DriverId)} pits for {item.Compound}"),
+        RaceEventKind.Spin or RaceEventKind.Contact or RaceEventKind.MechanicalFailure=>new("incident",[item.DriverId],$"{name(item.DriverId)}: {Words(item.Kind.ToString())}"),
+        RaceEventKind.Retirement=>new("retirement",[item.DriverId],$"{name(item.DriverId)} retires"),
+        RaceEventKind.LockUp=>new("lock-up",[item.DriverId],$"{name(item.DriverId)} locks up"),
+        _=>null
+    };
+    internal static string Words(string kind)=>string.Concat(kind.Select((c,i)=>i>0&&char.IsUpper(c)?" "+char.ToLowerInvariant(c):c.ToString()));
     public static PhaseTimeline Build(string phase,IReadOnlyList<int> laps,DateTimeOffset startsAt,IEnumerable<PhaseBeat> beats,IReadOnlySet<string> playerCars,PhaseTimelineResult result)
     {
         var all=beats.ToArray();

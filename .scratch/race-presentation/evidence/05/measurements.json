@@ -1,0 +1,322 @@
+{
+ "measuredAt": "2026-12-31T07:32:24.728Z",
+ "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36",
+ "hardwareConcurrency": 32,
+ "webgl": "Google Inc. (Google) / ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "sizes": {
+  "phone": {
+   "width": 360,
+   "height": 800
+  },
+  "tablet": {
+   "width": 1180,
+   "height": 820
+  },
+  "display": {
+   "width": 1920,
+   "height": 1080
+  }
+ },
+ "representative": {
+  "display": {
+   "frames": 169,
+   "medianMs": 16.7,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "heapUsedMB": 19.2,
+   "heapTotalMB": 33.4,
+   "quality": "full"
+  },
+  "tablet": {
+   "frames": 165,
+   "medianMs": 16.7,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "heapUsedMB": 19.1,
+   "heapTotalMB": 28.4,
+   "quality": "full"
+  },
+  "phone": {
+   "frames": 198,
+   "medianMs": 16.7,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "heapUsedMB": 19.8,
+   "heapTotalMB": 21.9,
+   "quality": "full"
+  }
+ },
+ "controllerLoad": {
+  "all": {
+   "files": 7,
+   "bytes": 776810,
+   "gzip": 215715
+  },
+  "beyondController": {
+   "files": 7,
+   "bytes": 776810,
+   "gzip": 215715
+  },
+  "rendererMarked": {
+   "files": 0,
+   "bytes": 0,
+   "gzip": 0
+  },
+  "files": [
+   {
+    "url": "/runtime-config.js",
+    "bytes": 138,
+    "gzip": 146,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-Bt_rEDez.js",
+    "bytes": 1438,
+    "gzip": 686,
+    "renderer": false
+   },
+   {
+    "url": "/main-VVHALRCI.js",
+    "bytes": 467111,
+    "gzip": 132864,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-D9hiQtbP.js",
+    "bytes": 219,
+    "gzip": 166,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-CZJv70nM.js",
+    "bytes": 89760,
+    "gzip": 26250,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-CTfE8m5q.js",
+    "bytes": 209022,
+    "gzip": 52550,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-inlUAJHT.js",
+    "bytes": 9122,
+    "gzip": 3053,
+    "renderer": false
+   }
+  ]
+ },
+ "displayLoad": {
+  "all": {
+   "files": 21,
+   "bytes": 2021588,
+   "gzip": 513639
+  },
+  "beyondController": {
+   "files": 16,
+   "bytes": 1334757,
+   "gzip": 324340
+  },
+  "rendererMarked": {
+   "files": 1,
+   "bytes": 137873,
+   "gzip": 33855
+  },
+  "files": [
+   {
+    "url": "/runtime-config.js",
+    "bytes": 138,
+    "gzip": 146,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-Bt_rEDez.js",
+    "bytes": 1438,
+    "gzip": 686,
+    "renderer": false
+   },
+   {
+    "url": "/main-VVHALRCI.js",
+    "bytes": 467111,
+    "gzip": 132864,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-CTfE8m5q.js",
+    "bytes": 209022,
+    "gzip": 52550,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-inlUAJHT.js",
+    "bytes": 9122,
+    "gzip": 3053,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-CH-TD9HX.js",
+    "bytes": 15438,
+    "gzip": 6006,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-DoGcDicp.js",
+    "bytes": 845613,
+    "gzip": 200361,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-CgQDO-0U.js",
+    "bytes": 469,
+    "gzip": 176,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-BfB55RP-.js",
+    "bytes": 1881,
+    "gzip": 837,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-Dzyq-0__.js",
+    "bytes": 710,
+    "gzip": 393,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-DtH-2iqu.js",
+    "bytes": 7195,
+    "gzip": 2779,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-BXi3nz7s.js",
+    "bytes": 103909,
+    "gzip": 25669,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-HCzkOxQR.js",
+    "bytes": 19289,
+    "gzip": 6737,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-Cs0wlJG5.js",
+    "bytes": 8493,
+    "gzip": 2264,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-UEnaYt5B.js",
+    "bytes": 16265,
+    "gzip": 4572,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-kwILiCa7.js",
+    "bytes": 137873,
+    "gzip": 33855,
+    "renderer": true
+   },
+   {
+    "url": "/chunk-CJSbPUon.js",
+    "bytes": 25553,
+    "gzip": 8643,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-BIdBD8Eh.js",
+    "bytes": 30144,
+    "gzip": 6043,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-BbGKh63M.js",
+    "bytes": 112815,
+    "gzip": 22841,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-DiG6h0_s.js",
+    "bytes": 2189,
+    "gzip": 853,
+    "renderer": false
+   },
+   {
+    "url": "/chunk-CT4KGHZQ.js",
+    "bytes": 6921,
+    "gzip": 2311,
+    "renderer": false
+   }
+  ]
+ },
+ "phases": [
+  {
+   "phase": "Race phase 0",
+   "laps": [
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "durationMs": 10500,
+   "timelineEvents": 15,
+   "supportedMoments": 8,
+   "lifecycle": "finished",
+   "framesDuringPlayback": {
+    "frames": 140,
+    "medianMs": 16.7,
+    "p95Ms": 33.4,
+    "maxMs": 50,
+    "heapUsedMB": 20.6,
+    "heapTotalMB": 24.2,
+    "quality": "full"
+   }
+  }
+ ],
+ "presentationTotalMs": 10500,
+ "replayFrames": {
+  "frames": 103,
+  "medianMs": 16.7,
+  "p95Ms": 33.4,
+  "maxMs": 33.5,
+  "heapUsedMB": 27,
+  "heapTotalMB": 36,
+  "quality": "full"
+ },
+ "cpuThrottled": {
+  "x4": {
+   "status": "Stylised Monza layout · not to scale · positions from the timing tower · reduced graphics",
+   "frames": 178,
+   "medianMs": 16.7,
+   "p95Ms": 33.4,
+   "maxMs": 50,
+   "heapUsedMB": 20.9,
+   "heapTotalMB": 28.1,
+   "quality": "reduced"
+  },
+  "x6": {
+   "status": "Race board graphics unavailable · the car list and timing tower show the race",
+   "frames": 210,
+   "medianMs": 16.7,
+   "p95Ms": 16.8,
+   "maxMs": 383.3,
+   "heapUsedMB": 21.3,
+   "heapTotalMB": 27.6,
+   "quality": "fallback"
+  },
+  "x8": {
+   "status": "Race board graphics unavailable · the car list and timing tower show the race",
+   "frames": 75,
+   "medianMs": 16.7,
+   "p95Ms": 216.7,
+   "maxMs": 1516.7,
+   "heapUsedMB": 18.5,
+   "heapTotalMB": 26.1,
+   "quality": "fallback"
+  }
+ }
+}

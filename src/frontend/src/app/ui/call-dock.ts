@@ -1,10 +1,12 @@
-import {Component,computed,effect,input,output,signal,untracked} from '@angular/core';
+import {Component,computed,effect,inject,input,output,signal,untracked} from '@angular/core';
 import {DriverCard} from './driver-card';
-import {DriverCardViewModel} from './driver-card.model';
+import {DriverCardViewModel,driverAttributeGroups} from './driver-card.model';
+import {DetailViewSetting} from './detail-view';
 
 export interface DockOption {value:string;label:string;range?:string;risk?:string;warning?:string}
 export interface DockDecision {id:string;label:string;options:DockOption[];selected:string|null}
-export interface DockCar {entryId:string;name:string;card:DriverCardViewModel;decisions:DockDecision[]}
+/** {@link detail} is the owner's own driver card, shown only in Full view. */
+export interface DockCar {entryId:string;name:string;card:DriverCardViewModel;decisions:DockDecision[];detail?:DriverCardViewModel}
 export interface DockCall {entryId:string;decisionId:string;value:string}
 
 /** "Your call": the player's cars with only the decisions that apply, committed together. While {@link locked}, it shrinks to one line whose Change asks the owner to reopen it. */
@@ -17,6 +19,7 @@ export class CallDock {
  readonly locked=input(false);
  /** False where a lock is final, such as a race window that resolves on the last lock. */
  readonly changeable=input(true);readonly busy=input(false);readonly error=input('');
+ readonly full=inject(DetailViewSetting).full;readonly groups=driverAttributeGroups;
  readonly lockCalls=output<DockCall[]>();readonly change=output<void>();
  private readonly choices=signal<Record<string,string>>({});
  readonly complete=computed(()=>this.cars().every(car=>car.decisions.every(decision=>!!this.choices()[this.key(car.entryId,decision.id)])));
