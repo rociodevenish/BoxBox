@@ -71,4 +71,17 @@ public sealed partial class QualifyingTests
         Assert.NotEmpty(feed);Assert.True(feed.Length<events.Length);
         Assert.Equal(events.Where(e=>e.GetProperty("atMs").GetInt32()<=5000).Select(e=>e.GetRawText()),feed);
     }
+    [Fact]
+    public void A_retirement_is_its_own_public_moment_and_holds_the_spotlight_only_for_a_player_car()
+    {
+        string Name(string id)=>id=="d1"?"Player One":"Rival Two";
+        var beats=new[]{"d1","d2"}.Select(id=>Game.Application.PhaseTimelines.RaceBeat(new Game.Domain.RaceEvent(10,id,3,Game.Domain.RaceEventKind.Retirement),Name)!).ToArray();
+        Assert.All(beats,beat=>Assert.Equal("retirement",beat.Kind));
+        Assert.Equal(["Player One retires","Rival Two retires"],beats.Select(beat=>beat.Text));
+        var timeline=Game.Application.PhaseTimelines.Build("Race",[3],DateTimeOffset.UnixEpoch,beats.Select(beat=>beat with{Lap=3}),new HashSet<string>{"d1"},new([],[]));
+        var own=timeline.Events.Single(e=>e.Cars[0]=="d1");var rival=timeline.Events.Single(e=>e.Cars[0]=="d2");
+        Assert.Equal("retirement",own.Kind);Assert.True(own.Spotlight);Assert.Equal(Game.Application.PhaseTimelines.SpotlightHoldMs,own.HoldMs);
+        Assert.Equal("retirement",rival.Kind);Assert.Null(rival.Spotlight);Assert.Null(rival.HoldMs);
+        Assert.Equal(own.AtMs+Game.Application.PhaseTimelines.SpotlightHoldMs,rival.AtMs);
+    }
 }

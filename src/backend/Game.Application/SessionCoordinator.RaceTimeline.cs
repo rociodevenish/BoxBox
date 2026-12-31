@@ -70,9 +70,9 @@ public sealed partial class SessionCoordinator
         {
             beats.Add(new("lap",[],$"Lap {lap}/{session.Configuration.Laps}",lap));
             foreach(var item in shown.Where(e=>Math.Clamp(e.Lap,first,last)==lap))
-                if(Beat(item,Name) is {} beat)beats.Add(beat with{Lap=lap});
+                if(PhaseTimelines.RaceBeat(item,Name) is {} beat)beats.Add(beat with{Lap=lap});
         }
-        if(operation!="SafetyCar"&&result.Interruption is {} disruption)beats.Add(new("safety-car",[],$"Safety Car deployed: {Words(disruption.Kind.ToString())}",last));
+        if(operation!="SafetyCar"&&result.Interruption is {} disruption)beats.Add(new("safety-car",[],$"Safety Car deployed: {PhaseTimelines.Words(disruption.Kind.ToString())}",last));
         if(result.WeatherReaction is {} weather)beats.Add(new("weather",[],$"Conditions change: {weather.Band}",last));
         if(operation=="SafetyCar")beats.Add(new("safety-car",[],"Safety Car in. Racing resumes.",last));
         beats.AddRange(PaceNotes(before,result,players,Name,last));
@@ -106,19 +106,9 @@ public sealed partial class SessionCoordinator
                 yield return new(PhaseTimelines.Pace,[row.DriverId,ahead.DriverId],$"{name(row.DriverId)} is {gap.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)}s behind {name(ahead.DriverId)}",lap,1/(0.1+gap));
         }
     }
-    private static PhaseBeat? Beat(RaceEvent item,Func<string,string> name)=>item.Kind switch
-    {
-        RaceEventKind.Overtake when item.OtherDriverId is {} other=>new("overtake",[item.DriverId,other],$"{name(item.DriverId)} passes {name(other)}"),
-        RaceEventKind.TyreChanged=>new("pit",[item.DriverId],$"{name(item.DriverId)} pits for {item.Compound}"),
-        RaceEventKind.Spin or RaceEventKind.Contact or RaceEventKind.MechanicalFailure=>new("incident",[item.DriverId],$"{name(item.DriverId)}: {Words(item.Kind.ToString())}"),
-        RaceEventKind.Retirement=>new("retirement",[item.DriverId],$"{name(item.DriverId)} retires"),
-        RaceEventKind.LockUp=>new("lock-up",[item.DriverId],$"{name(item.DriverId)} locks up"),
-        _=>null
-    };
     private static string Call(DriverDecision decision,string operation)
     {
         var tyres=decision.PitCompound is {} compound?$"Pit {compound}":"Stay out";
         return operation=="SafetyCar"?tyres:$"{decision.Pace} · {tyres} · {decision.Battle}";
     }
-    private static string Words(string kind)=>string.Concat(kind.Select((c,i)=>i>0&&char.IsUpper(c)?" "+char.ToLowerInvariant(c):c.ToString()));
 }
