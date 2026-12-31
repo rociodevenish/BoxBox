@@ -14,8 +14,11 @@ function webglAvailable(){
  * The shared display's stylised race board. The 3D scene is decoration over the car list, which
  * stays in the DOM so the race is still readable when graphics are unavailable.
  */
+/** One screen's progress through a reel: when it started here, and whether the viewer skipped it or is replaying it. */
+interface ReelPlayback {key:string;clock:string;startedAt:number;skipped:boolean;replayFrom:number|null}
+
 @Component({selector:'app-race-board',
- template:`<section class="race-board" aria-label="Race board" [attr.data-state]="state()" [attr.data-quality]="quality()">
+ template:`<section class="race-board" aria-label="Race board" [attr.data-state]="state()" [attr.data-quality]="quality()" [attr.data-motion]="reducedMotion()?'reduced':'full'">
   <p class="status" role="status" aria-label="Race board status">{{status()}}</p>
   @if(state()!=='fallback'){<canvas #canvas role="img" [attr.aria-label]="'Race board for '+board().circuit" [title]="layout().provenance"></canvas>}
   @else if(board().image&&failedImage()!==board().image){<img class="reference" [src]="board().image" [alt]="'Circuit reference image of '+board().circuit+' · not the race board'" (error)="failedImage.set(board().image??null)">}
@@ -35,6 +38,10 @@ function webglAvailable(){
   .highlights ol{margin:6px 0 0;padding:0;list-style:none}.highlights li{padding:3px 0;font-size:.95rem;color:#c4d2e4}.highlights li[aria-current]{color:#fff;font-weight:700}
   .cars{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr));gap:4px}
   .cars li{padding:2px 8px;border-left:4px solid var(--team-accent);font-size:.9rem}
+  @media(min-width:1400px){
+   .race-board{display:grid;grid-template-columns:minmax(0,1fr) 20rem;column-gap:16px;align-items:start}
+   .status,.cars{grid-column:1/-1}canvas,.reference{grid-column:1}canvas{max-height:50vh}.highlights{grid-column:2;margin:0}
+  }
   .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}`})
 export class RaceBoard {
  readonly board=input.required<RaceBoardInput>();
@@ -44,7 +51,9 @@ export class RaceBoard {
   * This screen's view of the current reel. A shared-clock reel takes its position from the server, so a reload or
   * reconnect resumes where every screen is; skip and replay change only this, never the race.
   */
- private readonly playback=signal<{key:string;clock:string;startedAt:number;skipped:boolean;replayFrom:number|null}|null>(null);
+ private readonly playback=signal<ReelPlayback|null>(null);
+ /** The viewer's reduced-motion preference, followed live: on, cars jump to their places instead of gliding. */
+ readonly reducedMotion=signal(false);
  private readonly now=signal(Date.now());private timer?:ReturnType<typeof setInterval>;
  /** Server minus device clock for the reel's shared clock; null until measured. */
  private readonly skew=signal<{clock:string;ms:number}|null>(null);
@@ -77,16 +86,19 @@ export class RaceBoard {
   const destroyed=inject(DestroyRef);let gone=false;
   destroyed.onDestroy(()=>{gone=true;this.renderer?.dispose();this.renderer=null;});
   const resize=()=>this.renderer?.resize();
+  const motion=matchMedia('(prefers-reduced-motion: reduce)'),reduce=()=>this.reducedMotion.set(motion.matches);
+  this.reducedMotion.set(motion.matches);motion.addEventListener('change',reduce);destroyed.onDestroy(()=>motion.removeEventListener('change',reduce));
   afterNextRender(async()=>{
    const canvas=this.canvas()?.nativeElement;if(!canvas)return;
    try{
     const {BoardRenderer}=await import('./board-renderer');if(gone)return;
-    this.renderer=new BoardRenderer(canvas,this.layout(),matchMedia('(prefers-reduced-motion: reduce)').matches,()=>this.fail(),tier=>tier==='fallback'?this.fail():this.tier.set(tier));
+    this.renderer=new BoardRenderer(canvas,this.layout(),this.reducedMotion(),()=>this.fail(),tier=>tier==='fallback'?this.fail():this.tier.set(tier));
     this.renderer.update(this.cars());this.state.set('live');
     addEventListener('resize',resize);destroyed.onDestroy(()=>removeEventListener('resize',resize));
    }catch{this.fail();}
   });
   effect(()=>{const cars=this.cars();this.renderer?.update(cars);});
+  effect(()=>{const reduced=this.reducedMotion();this.renderer?.setReducedMotion(reduced);});
   effect(()=>{const reel=this.board().reel;untracked(()=>this.follow(reel?.key??null,reel?.clock??null,!!this.board().reelLive));});
   effect(()=>{const id=this.board().sessionId,startsAt=this.board().reel?.startsAtUtc;if(startsAt)untracked(()=>void this.calibrate(id,startsAt));});
   effect(()=>{const active=this.playing()||this.syncing();untracked(()=>active?this.tick():this.halt());});

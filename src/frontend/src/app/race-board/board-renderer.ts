@@ -23,9 +23,10 @@ const world=([x,y]:readonly [number,number])=>new Vector3((x-.5)*size,0,(y-.5)*s
 export class BoardRenderer {
  private readonly engine:Engine;private readonly scene:Scene;
  private readonly cars=new Map<string,{mesh:Mesh;target:Vector3}>();
- private snap:boolean;
+ private reducedMotion:boolean;private reducedTier=false;
+ private get snap(){return this.reducedMotion||this.reducedTier;}
  constructor(canvas:HTMLCanvasElement,layout:CircuitLayout,reducedMotion:boolean,lost:()=>void,quality:(tier:BoardQuality)=>void=()=>{}){
-  this.snap=reducedMotion;
+  this.reducedMotion=reducedMotion;
   this.engine=new Engine(canvas,true,{preserveDrawingBuffer:false,stencil:false,failIfMajorPerformanceCaveat:false});
   this.engine.onContextLostObservable.add(lost);
   const scene=this.scene=new Scene(this.engine);scene.clearColor=new Color4(.07,.11,.17,1);
@@ -41,11 +42,13 @@ export class BoardRenderer {
   const governor=new QualityGovernor(performance.now());
   scene.onAfterRenderObservable.add(()=>{
    const tier=governor.frame(performance.now());if(!tier)return;
-   if(tier==='reduced'){this.engine.setHardwareScalingLevel(2);this.snap=true;}
+   if(tier==='reduced'){this.engine.setHardwareScalingLevel(2);this.reducedTier=true;}
    quality(tier);
   });
   this.engine.runRenderLoop(()=>scene.render());
  }
+ /** Cars jump straight to their places when on, and glide when off. */
+ setReducedMotion(on:boolean){this.reducedMotion=on;}
  update(cars:readonly BoardCar[]){
   const shown=new Set<string>();
   for(const car of cars){

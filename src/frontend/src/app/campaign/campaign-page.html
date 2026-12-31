@@ -44,7 +44,7 @@
   </section>
  }
  @if(campaign();as season){
-  <div class="pit-wall-stage"><div class="stage-main">
+  <div class="pit-wall-stage" [class.board-stage]="!!raceBoard()"><div class="stage-main">
   @for(dock of qualifyingDocks();track dock.teamId){<app-qualifying-dock id="your-call" [sessionId]="dock.sessionId" [teamId]="dock.teamId" [device]="dock.device" [user]="user()!" [revision]="qualifyingProgress()?.revision??-1" [tyres]="qualifyingProgress()?.suitability??[]" [numbers]="numbers()" />}
   @for(dock of raceDocks();track dock.teamId){<app-race-dock id="your-call" [sessionId]="dock.sessionId" [teamId]="dock.teamId" [device]="dock.device" [user]="user()!" [revision]="raceProgress()?.revision??-1" [safetyCarActive]="safetyCarActive()" [numbers]="numbers()" />}
   @if(awaitingView();as view){<section class="awaiting-decisions" aria-label="Awaiting decisions" [class.safety-car]="safetyCarActive()"><p class="eyebrow">Awaiting decisions</p>@if(safetyCarActive()){<p class="safety-car-flag" role="status"><span aria-hidden="true">⚠</span> Safety Car</p>}<h2 class="awaiting-headline" role="status">{{view.headline}}</h2><ul class="awaiting-rows">@for(row of view.rows;track row.teamId){<li [class]="'awaiting-row '+row.status.toLowerCase()" [class.own-team]="row.own" [attr.aria-label]="row.constructorName+' decision status'">@if(row.own&&(qualifyingDocks().length||raceDocks().length)){<a class="awaiting-jump" [href]="dockLink"><strong>{{row.constructorName}}</strong></a>}@else{<strong>{{row.constructorName}}</strong>}<span class="awaiting-step">{{row.step}}</span><span class="awaiting-status">{{row.status}}@if(row.status!=='Locked'){ · {{idleLabel(row)}}}</span></li>}</ul><p class="visually-hidden" aria-live="polite">{{awaitingAnnouncement()}}</p></section>}

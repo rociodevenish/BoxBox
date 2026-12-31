@@ -1,4 +1,4 @@
-import {test,expect,type Browser,type Page} from '@playwright/test';
+import {test,expect,type Browser,type Locator,type Page} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
 import {captures} from '../../playwright.runtime';
@@ -48,6 +48,17 @@ test('The TV shows a stylised race board from the timing snapshot while the phon
   await expect(board(tv)).toHaveAttribute('data-quality','full');
   await expect(board(tv).getByRole('img',{name:'Race board for Autodromo Nazionale Monza',exact:true})).toBeVisible();
   await expect(tower(tv)).toBeVisible();
+  // The whole board, its highlight text and the top of the exact tower fit a 1920x1080 TV without scrolling.
+  await tv.waitForTimeout(500);
+  expect(await tv.evaluate(()=>scrollY)).toBe(0);
+  const fold=async(element:Locator)=>{const box=(await element.boundingBox())!;return {top:box.y,bottom:box.y+box.height};};
+  expect((await fold(board(tv).locator('canvas'))).bottom).toBeLessThanOrEqual(1080);
+  expect((await fold(board(tv).getByRole('region',{name:'Race highlights',exact:true}))).bottom).toBeLessThanOrEqual(1080);
+  expect((await fold(tower(tv))).top).toBeLessThan(1080-200);
+  // The board follows a change to the reduced-motion preference without a reload.
+  await expect(board(tv)).toHaveAttribute('data-motion','full');
+  await tv.emulateMedia({reducedMotion:'reduce'});await expect(board(tv)).toHaveAttribute('data-motion','reduced');
+  await tv.emulateMedia({reducedMotion:'no-preference'});await expect(board(tv)).toHaveAttribute('data-motion','full');
   const live=(await(await request.get('/api/sessions/'+weekend)).json()).classification as Car[];
   await expect(cars(tv)).toHaveCount(live.length);
   await expect(cars(tv).first()).toContainText('P1 · '+[...live].sort((a,b)=>a.position-b.position)[0].name);
